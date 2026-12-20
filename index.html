@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bodywork | Design demo</title>
+<meta name="claude:search" content="Clickable design demo of a car bodywork repair booking app. A driver enters a registration, taps damaged panels on a rotating 3D car, gets a fixed price, picks a local garage and pays a deposit. Separate views show the garage partner portal and the owner dashboard. Sample data throughout.">
+<meta name="theme-color" content="#0F1B2D">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+} }
+</script>
+<style>
+/* ===== Tokens ===== */
+:root{
+  --navy:#0F1B2D; --navy2:#17283f; --navy3:#22364f;
+  --orange:#FF6A1A; --orange-d:#e85a0c; --orange-l:#FFF0E6;
+  --green:#1FA463; --green-l:#E5F6EE;
+  --grey:#F3F5F8; --grey2:#E4E8EE; --grey3:#9AA5B5; --text:#18243a; --muted:#5d6b80;
+  --red:#D93C3C; --red-l:#FDECEC; --amber:#E8A317; --amber-l:#FFF6DD;
+  --radius:16px; --shadow:0 6px 24px rgba(15,27,45,.08); --shadow-s:0 2px 8px rgba(15,27,45,.07);
+  --bar:46px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{font-family:'Manrope',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--text);background:var(--grey);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3,h4{line-height:1.2;letter-spacing:-.01em}
+.hidden{display:none!important}
+
+/* ===== Top toggle bar ===== */
+.topbar{position:fixed;top:0;left:0;right:0;height:var(--bar);background:var(--navy);color:#fff;display:flex;align-items:center;gap:12px;padding:0 14px;z-index:100}
+.tb-brand{font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;font-size:15px}
+.logo{width:22px;height:22px;border-radius:6px;background:var(--orange);display:inline-grid;place-items:center;font-size:13px;font-weight:800;color:#fff}
+.seg{display:flex;background:rgba(255,255,255,.08);border-radius:10px;padding:3px;margin:0 auto}
+.seg button{padding:6px 12px;border-radius:8px;font-size:12.5px;font-weight:700;color:#b9c4d6;white-space:nowrap}
+.seg button.on{background:#fff;color:var(--navy)}
+.seg .s{display:none}
+.restart{font-size:12px;font-weight:700;color:#b9c4d6;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.restart:hover{color:#fff}
+main{padding-top:var(--bar);min-height:100%}
+
+/* ===== Shared UI ===== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 20px;border-radius:12px;font-weight:700;font-size:15px;transition:.15s;min-height:48px}
+.btn.primary{background:var(--orange);color:#fff;box-shadow:0 4px 14px rgba(255,106,26,.32)}
+.btn.primary:hover{background:var(--orange-d)}
+.btn.primary:disabled{background:#cfd6e0;box-shadow:none;cursor:not-allowed;color:#fff}
+.btn.navy{background:var(--navy);color:#fff}
+.btn.ghost{background:#fff;border:1.5px solid var(--grey2);color:var(--text)}
+.btn.ghost:hover{border-color:var(--navy)}
+.btn.green{background:var(--green);color:#fff}
+.btn.danger{background:#fff;border:1.5px solid #f2c4c4;color:var(--red)}
+.btn.block{width:100%}
+.btn.sm{padding:8px 14px;min-height:36px;font-size:13px;border-radius:10px}
+.card{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow-s);padding:16px}
+.tag{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:700;background:var(--grey);color:var(--muted)}
+.tag.green{background:var(--green-l);color:#117a47}
+.tag.orange{background:var(--orange-l);color:#c24a07}
+.tag.red{background:var(--red-l);color:var(--red)}
+.tag.amber{background:var(--amber-l);color:#9a6c00}
+.tag.navy{background:var(--navy);color:#fff}
+.muted{color:var(--muted)}
+.small{font-size:12.5px}
+.spinner{width:22px;height:22px;border:3px solid var(--grey2);border-top-color:var(--orange);border-radius:50%;animation:spin .8s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;font-size:14px;z-index:300;box-shadow:var(--shadow);animation:fade .25s;max-width:92vw}
+.overlay{position:fixed;inset:0;background:rgba(15,27,45,.55);z-index:200;display:grid;place-items:center;padding:16px}
+.modal{background:#fff;border-radius:18px;max-width:440px;width:100%;max-height:88vh;overflow:auto;padding:22px;animation:fade .2s}
+
+/* ===== Customer view: phone frame ===== */
+#v-customer{display:flex;justify-content:center;padding:18px 12px;min-height:calc(100vh - var(--bar));background:radial-gradient(circle at 50% 0,#e8edf5 0,var(--grey) 60%)}
+.phone{width:390px;height:min(820px,calc(100vh - var(--bar) - 36px));background:#fff;border-radius:42px;border:10px solid var(--navy);box-shadow:0 30px 70px rgba(15,27,45,.28);display:flex;flex-direction:column;overflow:hidden;position:relative}
+.phone::before{content:"";position:absolute;top:0;left:50%;transform:translateX(-50%);width:110px;height:22px;background:var(--navy);border-radius:0 0 16px 16px;z-index:5}
+.app-head{padding:30px 16px 10px;background:#fff;flex:none}
+.app-top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.back{width:34px;height:34px;border-radius:10px;background:var(--grey);font-size:18px;display:grid;place-items:center;flex:none}
+.app-title{font-weight:800;font-size:16px;flex:1;display:flex;align-items:center;gap:8px}
+.step-n{font-size:12px;font-weight:700;color:var(--muted)}
+.prog{display:flex;gap:4px}
+.prog i{flex:1;height:4px;border-radius:4px;background:var(--grey2)}
+.prog i.done{background:var(--navy)} .prog i.cur{background:var(--orange)}
+.app-body{flex:1;overflow-y:auto;overflow-x:hidden;background:var(--grey);position:relative;scroll-behavior:smooth}
+.screen{padding:16px 16px 8px;animation:fade .3s}
+.cta{position:sticky;bottom:0;background:linear-gradient(to top,var(--grey) 70%,rgba(243,245,248,0));padding:14px 16px 14px;display:flex;gap:12px;align-items:center;z-index:4}
+.cta .sum{flex:1;font-size:12px;color:var(--muted);line-height:1.25}
+.cta .sum b{display:block;font-size:17px;color:var(--navy)}
+.app-nav{flex:none;display:flex;border-top:1px solid var(--grey2);background:#fff;padding:6px 8px 10px}
+.app-nav button{flex:1;padding:6px;font-size:11.5px;font-weight:700;color:var(--grey3);display:flex;flex-direction:column;align-items:center;gap:2px}
+.app-nav button .ic{font-size:19px;line-height:1}
+.app-nav button.on{color:var(--orange)}
+h1.hero{font-size:28px;font-weight:800;letter-spacing:-.03em;color:var(--navy)}
+.hero-wrap{background:linear-gradient(160deg,var(--navy) 0,var(--navy3) 100%);color:#fff;border-radius:22px;padding:22px 18px 20px;margin-bottom:14px;position:relative;overflow:hidden}
+.hero-wrap h1{color:#fff;font-size:26px;margin-bottom:8px}
+.hero-wrap p{color:#c3cee0;font-size:14px;margin-bottom:18px}
+.hero-wrap::after{content:"";position:absolute;right:-60px;top:-60px;width:180px;height:180px;border-radius:50%;background:rgba(255,106,26,.18)}
+.plate{display:flex;align-items:stretch;border-radius:10px;overflow:hidden;border:2.5px solid #1a1a1a;background:#FFD52E;margin-bottom:12px;position:relative;z-index:1}
+.plate .gb{width:38px;background:#1d4ed8;color:#fff;font-size:10px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:5px;gap:2px}
+.plate .gb::before{content:"★";color:#ffd52e;font-size:11px}
+.plate input{flex:1;min-width:0;background:transparent;border:0;outline:0;text-align:center;font-weight:800;font-size:30px;letter-spacing:.06em;text-transform:uppercase;color:#111;padding:8px 6px;font-family:'Manrope',sans-serif}
+.plate.sm{margin:0;border-width:2px}
+.plate.sm .t{padding:3px 12px;font-weight:800;font-size:17px;letter-spacing:.06em;color:#111}
+.plate.sm .gb{width:22px;font-size:7px}
+.plate.sm .gb::before{font-size:8px}
+.trust{display:grid;gap:8px;margin-top:4px}
+.trust div{display:flex;gap:12px;align-items:center;background:#fff;border-radius:14px;padding:12px 14px;box-shadow:var(--shadow-s);font-weight:600;font-size:13.5px}
+.trust b{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--orange-l);color:var(--orange);font-size:16px;flex:none}
+.how{display:flex;gap:8px;margin-top:14px}
+.how div{flex:1;background:#fff;border-radius:14px;padding:10px;text-align:center;font-size:11.5px;font-weight:700;color:var(--muted)}
+.how span{display:block;font-size:17px;font-weight:800;color:var(--navy)}
+.lookup{display:flex;flex-direction:column;align-items:center;gap:14px;padding:40px 10px;text-align:center}
+.carinfo h2{font-size:22px;margin:10px 0 8px}
+.chipset{display:flex;flex-wrap:wrap;gap:6px}
+.car-host{position:relative;width:100%;height:290px;border-radius:18px;overflow:hidden;background:linear-gradient(180deg,#f9fbfd 0,#dfe6ef 100%);margin:12px 0;touch-action:none}
+.car-host canvas{display:block;width:100%;height:100%;outline:none}
+.car-label{position:absolute;left:10px;top:10px;background:var(--navy);color:#fff;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700;pointer-events:none;opacity:0;transition:.15s}
+.car-label.on{opacity:1}
+.car-hint{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:11.5px;font-weight:600;color:var(--muted);pointer-events:none}
+.car-fallback{padding:24px;text-align:center;color:var(--muted);font-weight:600}
+.plist h4{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:12px 0 6px}
+.pl{display:flex;flex-wrap:wrap;gap:6px}
+.pchip{padding:8px 12px;border-radius:999px;background:#fff;border:1.5px solid var(--grey2);font-size:13px;font-weight:600}
+.pchip.on{background:var(--orange);border-color:var(--orange);color:#fff}
+.dmg{margin-bottom:12px}
+.dmg h3{font-size:16px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{padding:7px 12px;border-radius:999px;background:var(--grey);border:1.5px solid transparent;font-size:13px;font-weight:600}
+.chip.on{background:var(--navy);color:#fff}
+.sev label{display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin-bottom:4px}
+.sev .sl{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:2px}
+input[type=range]{width:100%;accent-color:var(--orange);height:28px}
+.check{display:flex;gap:10px;align-items:center;font-size:13.5px;font-weight:600;margin-top:10px;padding:10px;background:var(--grey);border-radius:10px}
+.check input{width:18px;height:18px;accent-color:var(--orange)}
+.drop{border:2px dashed #c3ccd9;border-radius:14px;padding:18px;text-align:center;color:var(--muted);font-weight:600;font-size:13.5px;background:#fff;cursor:pointer;display:block}
+.drop:hover{border-color:var(--orange)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.thumbs img,.thumbs .ph{width:64px;height:64px;border-radius:10px;object-fit:cover;background:var(--grey2)}
+.thumbs .ph{display:grid;place-items:center;font-size:10px;color:var(--muted);text-align:center;padding:4px}
+.line{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--grey);font-size:14px}
+.line:last-child{border:0}
+.line.sub{font-size:12.5px;color:var(--muted);padding:3px 0 3px 12px;border:0}
+.line b{white-space:nowrap}
+.total{background:var(--navy);color:#fff;border-radius:var(--radius);padding:16px;margin-top:12px}
+.total .r{display:flex;justify-content:space-between;align-items:baseline;padding:3px 0}
+.total .big{font-size:30px;font-weight:800}
+.total .dep{background:rgba(255,255,255,.1);border-radius:12px;padding:12px;margin-top:10px}
+.total .dep b{color:#ffb185;font-size:22px}
+.note{font-size:12.5px;color:var(--muted);display:flex;gap:8px;margin-top:10px;line-height:1.4}
+.pc{display:flex;gap:8px}
+.pc input,.fld input,.fld select{width:100%;padding:13px 14px;border-radius:12px;border:1.5px solid var(--grey2);background:#fff;outline:0;font-weight:600}
+.pc input:focus,.fld input:focus{border-color:var(--orange)}
+.fld{margin-bottom:12px}
+.fld label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:5px}
+.map{border-radius:16px;overflow:hidden;margin:12px 0;box-shadow:var(--shadow-s);background:#e8eef4}
+.map svg{display:block;width:100%;height:auto}
+.pin{cursor:pointer}
+.gcard{display:block;width:100%;text-align:left;margin-bottom:10px;border:2px solid transparent;transition:.15s}
+.gcard.on{border-color:var(--orange);background:#fffaf6}
+.gcard .row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.gcard h3{font-size:15.5px}
+.stars{color:#E8A317;font-weight:800;font-size:13px}
+.days{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px}
+.day{flex:none;width:52px;padding:8px 0;border-radius:12px;background:#fff;border:1.5px solid var(--grey2);text-align:center;font-weight:700}
+.day small{display:block;font-size:10.5px;color:var(--muted);text-transform:uppercase}
+.day span{font-size:17px}
+.day.on{background:var(--navy);color:#fff;border-color:var(--navy)} .day.on small{color:#b9c4d6}
+.slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.slot{padding:11px 0;border-radius:12px;background:#fff;border:1.5px solid var(--grey2);font-weight:700;font-size:14px}
+.slot.on{background:var(--orange);border-color:var(--orange);color:#fff}
+.slot:disabled{opacity:.4;text-decoration:line-through;cursor:not-allowed}
+.secure{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--green);margin-bottom:12px}
+.cardform{background:#fff;border-radius:var(--radius);padding:16px;box-shadow:var(--shadow-s)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.okmark{width:76px;height:76px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font-size:40px;margin:6px auto 12px;animation:pop .5s}
+.ref{font-size:26px;font-weight:800;letter-spacing:.04em;color:var(--navy)}
+.timeline{list-style:none;margin:6px 0 0}
+.timeline li{display:flex;gap:12px;padding:0 0 18px;position:relative;font-weight:600;font-size:14px;color:var(--grey3)}
+.timeline li::before{content:"";position:absolute;left:11px;top:24px;bottom:0;width:2px;background:var(--grey2)}
+.timeline li:last-child{padding-bottom:0}.timeline li:last-child::before{display:none}
+.timeline .dot{width:24px;height:24px;border-radius:50%;background:var(--grey2);flex:none;display:grid;place-items:center;font-size:12px;color:#fff}
+.timeline li.done{color:var(--text)} .timeline li.done .dot{background:var(--green)}
+.timeline li.cur .dot{background:var(--orange)}
+.timeline li small{display:block;font-weight:500;color:var(--muted);font-size:12px}
+.steps-next li{margin-bottom:8px;font-size:13.5px}
+.steps-next{padding-left:20px;margin-top:6px}
+.sec-t{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:16px 2px 8px}
+.thread{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.msg{max-width:84%;padding:9px 12px;border-radius:14px;font-size:13.5px}
+.msg.g{background:var(--grey);align-self:flex-start;border-bottom-left-radius:4px}
+.msg.m{background:var(--navy);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+.msg small{display:block;font-size:10.5px;opacity:.6;margin-top:2px}
+.sendrow{display:flex;gap:8px}
+.sendrow input{flex:1;padding:11px 14px;border-radius:12px;border:1.5px solid var(--grey2);outline:0}
+.pillrow{display:flex;gap:6px;margin-bottom:6px}
+
+/* On real phones the frame goes away */
+@media (max-width:520px){
+  #v-customer{padding:0;display:block;background:var(--grey)}
+  .phone{width:100%;height:calc(100vh - var(--bar));height:calc(100dvh - var(--bar));border:0;border-radius:0;box-shadow:none}
+  .phone::before{display:none}
+  .app-head{padding-top:12px}
+  .seg .l{display:none}.seg .s{display:inline}
+  .tb-brand span.nm{display:none}
+}
+
+/* ===== Garage partner ===== */
+#v-garage,#v-owner{background:var(--grey);min-height:calc(100vh - var(--bar))}
+.gwrap{display:flex;min-height:calc(100vh - var(--bar))}
+.side{width:232px;background:#fff;border-right:1px solid var(--grey2);padding:18px 12px;flex:none;display:flex;flex-direction:column;gap:4px}
+.side .who{padding:6px 10px 16px}
+.side .who b{display:block;font-size:15px}
+.side button.nv{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:12px;font-weight:700;font-size:14px;color:var(--muted);text-align:left}
+.side button.nv:hover{background:var(--grey)}
+.side button.nv.on{background:var(--navy);color:#fff}
+.side .cnt{margin-left:auto;background:var(--orange);color:#fff;border-radius:999px;font-size:11px;padding:1px 8px}
+.side .privacy{margin-top:auto;font-size:12px;background:var(--grey);border-radius:12px;padding:12px;color:var(--muted);font-weight:600}
+.gmain{flex:1;padding:26px;min-width:0;max-width:1100px}
+.gmain h1,.omain h1{font-size:24px;margin-bottom:4px;color:var(--navy)}
+.gmain .sub{color:var(--muted);margin-bottom:18px}
+.banner{display:flex;gap:10px;align-items:center;background:var(--navy);color:#fff;border-radius:12px;padding:12px 16px;font-weight:600;font-size:13.5px;margin-bottom:18px}
+.req{margin-bottom:16px;padding:0;overflow:hidden}
+.req-h{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--grey);flex-wrap:wrap}
+.req-b{padding:18px 20px;display:grid;grid-template-columns:1.4fr 1fr;gap:22px}
+.req-f{padding:14px 20px;background:var(--grey);display:flex;gap:10px;flex-wrap:wrap}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;font-size:14px;margin-bottom:14px}
+.kv dt{color:var(--muted);font-weight:600}.kv dd{font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--grey2);white-space:nowrap}
+td{padding:11px 10px;border-bottom:1px solid var(--grey);vertical-align:middle}
+tr:last-child td{border:0}
+.tbl{overflow-x:auto}
+.payout{background:var(--green-l);border-radius:14px;padding:14px;color:#0e6a3d}
+.payout b{display:block;font-size:26px;color:#0b5a33}
+.board{display:grid;grid-template-columns:repeat(4,minmax(200px,1fr));gap:14px;overflow-x:auto}
+.col{background:#e9edf3;border-radius:16px;padding:12px;min-height:240px}
+.col h3{font-size:13px;display:flex;justify-content:space-between;margin-bottom:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.job{background:#fff;border-radius:12px;padding:12px;margin-bottom:10px;box-shadow:var(--shadow-s);font-size:13px}
+.job.live{border:2px solid var(--orange)}
+.job b{display:block;font-size:14px}
+.job .btn{margin-top:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:18px}
+.kpi{background:#fff;border-radius:var(--radius);padding:16px;box-shadow:var(--shadow-s)}
+.kpi small{font-size:12px;font-weight:700;color:var(--muted);display:block;margin-bottom:6px}
+.kpi b{font-size:26px;letter-spacing:-.02em;color:var(--navy)}
+.kpi .d{font-size:12px;font-weight:700;margin-left:6px}
+.kpi .up{color:var(--green)}.kpi .dn{color:var(--red)}
+.cal{display:grid;grid-template-columns:54px repeat(7,1fr);font-size:12px;background:#fff;border-radius:16px;overflow:hidden;box-shadow:var(--shadow-s);min-width:760px}
+.cal>div{border-bottom:1px solid var(--grey);border-right:1px solid var(--grey);min-height:44px;padding:3px;position:relative}
+.cal .hd{background:var(--grey);font-weight:800;text-align:center;padding:10px 0;min-height:0}
+.cal .tm{color:var(--muted);font-weight:700;text-align:right;padding:6px}
+.ev{background:#dbe5f4;border-radius:8px;padding:5px 7px;font-weight:700;color:var(--navy);font-size:11px;line-height:1.2}
+.ev.live{background:var(--orange);color:#fff}
+.ev.pend{background:var(--orange-l);color:#c24a07;border:1.5px dashed var(--orange)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.three{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px}
+.omain{padding:26px;max-width:1280px;margin:0 auto}
+.omain h2{font-size:17px;margin:26px 0 12px;color:var(--navy)}
+.omain .sub{color:var(--muted);margin-bottom:18px}
+.chart svg{width:100%;height:auto;display:block}
+.sla{font-variant-numeric:tabular-nums;font-weight:800}
+.sla.warn{color:#c26b00}.sla.bad{color:var(--red)}
+.pgrid input{width:68px;padding:6px 8px;border:1.5px solid var(--grey2);border-radius:8px;font-weight:700;text-align:right}
+.pgrid td{min-width:132px}
+.pgrid small{display:block;font-size:11px;color:var(--muted);margin-top:3px}
+.ghead{display:none;overflow-x:auto;gap:6px;margin-bottom:14px}
+@media (max-width:900px){
+  .gwrap{flex-direction:column}
+  .side{width:auto;flex-direction:row;overflow-x:auto;padding:10px;border-right:0;border-bottom:1px solid var(--grey2)}
+  .side .who,.side .privacy{display:none}
+  .side button.nv{white-space:nowrap;padding:9px 12px}
+  .gmain,.omain{padding:16px}
+  .req-b,.two,.three{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- ===== Always-visible toggle bar ===== -->
+<div class="topbar">
+  <div class="tb-brand"><span class="logo">B</span><span class="nm" data-brand></span></div>
+  <div class="seg" id="seg">
+    <button data-view="customer" class="on"><span class="l">Customer app</span><span class="s">Customer</span></button>
+    <button data-view="garage"><span class="l">Garage partner</span><span class="s">Garage</span></button>
+    <button data-view="owner"><span class="l">Owner dashboard</span><span class="s">Owner</span></button>
+  </div>
+  <a class="restart" id="restart" href="#">Restart demo</a>
+</div>
+
+<main>
+  <section id="v-customer">
+    <div class="phone" id="phone">
+      <div class="app-head" id="app-head"></div>
+      <div class="app-body" id="app-body"></div>
+      <nav class="app-nav" id="app-nav"></nav>
+    </div>
+  </section>
+  <section id="v-garage" class="hidden"></section>
+  <section id="v-owner" class="hidden"></section>
+</main>
+
+<script>
+/* =====================================================================
+   Design demo. No backend. All data is fake and held in memory.
+   ===================================================================== */
+const BRAND = 'Bodywork';            // rename the product here only
+const DEPOSIT_RATE = 0.10;           // customer pays 10% deposit
+let GARAGE_SHARE = 0.78;             // portion of customer price paid to the garage (editable in Owner view)
+
+/* ---------- Static data ---------- */
+const PANELS = {
+  fbump:{n:'Front bumper',c:'bump',g:'Front'}, headlights:{n:'Headlights',c:'light',g:'Front'}, bonnet:{n:'Bonnet',c:'bonnet',g:'Front'},
+  fl_wing:{n:'Front left wing',c:'wing',g:'Front'}, fr_wing:{n:'Front right wing',c:'wing',g:'Front'},
+  windscreen:{n:'Windscreen',c:'glass',g:'Top and glass'}, roof:{n:'Roof',c:'roof',g:'Top and glass'},
+  fl_door:{n:'Front left door',c:'door',g:'Sides'}, fr_door:{n:'Front right door',c:'door',g:'Sides'},
+  rl_door:{n:'Rear left door',c:'door',g:'Sides'}, rr_door:{n:'Rear right door',c:'door',g:'Sides'},
+  l_mirror:{n:'Left mirror',c:'mirror',g:'Sides'}, r_mirror:{n:'Right mirror',c:'mirror',g:'Sides'},
+  rl_quarter:{n:'Rear left quarter',c:'quarter',g:'Rear'}, rr_quarter:{n:'Rear right quarter',c:'quarter',g:'Rear'},
+  tailgate:{n:'Tailgate',c:'tailgate',g:'Rear'}, taillights:{n:'Tail lights',c:'light',g:'Rear'}, rbump:{n:'Rear bumper',c:'bump',g:'Rear'},
+  wheel_fl:{n:'Front left wheel',c:'wheel',g:'Wheels'}, wheel_fr:{n:'Front right wheel',c:'wheel',g:'Wheels'},
+  wheel_rl:{n:'Rear left wheel',c:'wheel',g:'Wheels'}, wheel_rr:{n:'Rear right wheel',c:'wheel',g:'Wheels'}
+};
+const GROUPS = ['Front','Sides','Top and glass','Rear','Wheels'];
+const CATS = {door:'Door',wing:'Wing',quarter:'Rear quarter',bonnet:'Bonnet',roof:'Roof',tailgate:'Tailgate',bump:'Bumper',mirror:'Mirror',glass:'Windscreen',light:'Lights',wheel:'Wheel'};
+// Customer price table (GBP): light / medium / heavy / replace-from
+const PRICE = {
+  door:{light:180,medium:220,heavy:290,replace:480}, wing:{light:170,medium:210,heavy:280,replace:420},
+  quarter:{light:200,medium:250,heavy:330,replace:520}, bonnet:{light:210,medium:260,heavy:340,replace:520},
+  roof:{light:220,medium:280,heavy:360,replace:650}, tailgate:{light:190,medium:240,heavy:310,replace:480},
+  bump:{light:150,medium:190,heavy:260,replace:380}, mirror:{light:70,medium:95,heavy:130,replace:140},
+  glass:{light:120,medium:160,heavy:220,replace:380}, light:{light:60,medium:90,heavy:120,replace:140},
+  wheel:{light:85,medium:85,heavy:110,replace:160}
+};
+const ADDON = {'Scratch':0,'Dent':40,'Scuff':0,'Crack':50,'Paint chip':20,'Rust':60};
+// damage chips that make sense for each kind of part (first entry is the default)
+const DTYPES = {
+  wheel:['Kerb scuff','Scratch','Buckled','Needs replacing'],
+  glass:['Chip','Crack','Needs replacing'],
+  light:['Scuff','Scratch','Cracked lens','Needs replacing'],
+  mirror:['Scuff','Scratch','Cracked glass','Housing broken','Needs replacing']
+};
+const typesFor = id => DTYPES[PANELS[id].c] || DAMAGE_TYPES;
+function dmgLabel(id,d){ return (PANELS[id].c==='wheel'?'Wheel refurb: ':'')+d.types.join(', ')+' ('+SEVN[d.sev]+')'+(d.moulding?' + trim':''); }
+const MOULDING = 45;
+const DAMAGE_TYPES = ['Scratch','Dent','Scuff','Crack','Paint chip','Rust','Needs replacing'];
+const SEV = ['light','medium','heavy'];
+const SEVN = ['Light','Medium','Heavy'];
+const GARAGES = [
+  {id:'g1',name:'Ealing Auto Body',rating:4.9,reviews:312,dist:0.8,mobile:false,day:1,time:'09:00',area:'Ealing W5',x:150,y:96},
+  {id:'g2',name:'Acton Panel and Paint',rating:4.8,reviews:208,dist:1.4,mobile:true,day:1,time:'11:30',area:'Acton W3',x:238,y:62},
+  {id:'g3',name:'Hanwell Collision Centre',rating:4.7,reviews:154,dist:2.1,mobile:false,day:2,time:'08:30',area:'Hanwell W7',x:78,y:140},
+  {id:'g4',name:'Brentford Bodyworks',rating:4.6,reviews:97,dist:2.9,mobile:true,day:2,time:'14:30',area:'Brentford TW8',x:226,y:150}
+];
+const SLOTS = ['08:30','10:00','11:30','13:00','14:30','16:00'];
+const BRAND_CAR = {make:'Ford',model:'Fiesta',year:2019,body:'5-door hatchback',colour:'Frozen White',fuel:'Petrol 1.0 EcoBoost',mot:'Valid to Mar 2027'};
+
+/* ---------- State ---------- */
+let S;
+function freshState(){
+  return {
+    view:'customer', step:1, tab:'book', plate:'AB19 CDE', car:null, looking:false,
+    panels:[], damage:{}, photos:[], video:null,
+    garageId:null, date:null, slot:null,
+    cust:{name:'Sam Carter',phone:'07700 900123',email:'sam.carter@example.com',account:true},
+    booking:null, paying:false,
+    threads:{
+      past:[{f:'g',t:'Your Corsa is ready to collect. Thanks for choosing us.',w:'12 Sep'},{f:'m',t:'Great, I will pick it up at 5pm.',w:'12 Sep'}],
+      live:[]
+    },
+    thread:'past',
+    gSection:'requests', sample:'new',
+    seedJobs:[
+      {id:'s1',veh:'Vauxhall Astra',desc:'Rear bumper respray',price:210,col:0},
+      {id:'s2',veh:'BMW 1 Series',desc:'Front left door dent',price:184,col:0},
+      {id:'s3',veh:'Kia Picanto',desc:'Wing and bonnet scratches',price:262,col:1},
+      {id:'s4',veh:'Nissan Qashqai',desc:'Tailgate scuff',price:150,col:2},
+      {id:'s5',veh:'Toyota Yaris',desc:'Mirror and door',price:176,col:3},
+      {id:'s6',veh:'Audi A3',desc:'Rear quarter repair',price:240,col:3}
+    ]
+  };
+}
+
+/* ---------- Helpers ---------- */
+const $ = (s,r=document)=>r.querySelector(s);
+const $$ = (s,r=document)=>[...r.querySelectorAll(s)];
+const money = n => '£' + (Math.round(n*100)%100===0 ? Math.round(n).toLocaleString('en-GB') : n.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2}));
+const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pname = id => PANELS[id].n;
+function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2600)}
+function dayDate(offset){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+offset);return d}
+const fmtDay = d => d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+const fmtLong = d => d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+function garage(id){return GARAGES.find(g=>g.id===id)}
+function modal(html){const o=document.createElement('div');o.className='overlay';o.innerHTML='<div class="modal">'+html+'</div>';o.addEventListener('click',e=>{if(e.target===o||e.target.closest('[data-close]'))o.remove()});document.body.appendChild(o)}
+
+/* ---------- Pricing ---------- */
+function quote(){
+  const items=[]; let total=0;
+  S.panels.forEach(id=>{
+    const d=S.damage[id], cat=PANELS[id].c, p=PRICE[cat], lines=[]; let sub=0;
+    const replace=d.types.includes('Needs replacing');
+    if(replace){ lines.push({l:'Replacement, from',a:p.replace}); sub=p.replace; }
+    else{
+      const base=p[SEV[d.sev]];
+      const label = cat==='wheel' ? 'Wheel refurb ('+d.types.join(', ').toLowerCase()+')' : d.types.join(' + ')+' repair, '+SEVN[d.sev].toLowerCase();
+      lines.push({l:label,a:base}); sub=base;
+      d.types.forEach(t=>{ if(ADDON[t]){ lines.push({l:t+' work',a:ADDON[t],sub:true}); sub+=ADDON[t]; } });
+    }
+    if(d.moulding){ lines.push({l:'Trim or moulding',a:MOULDING,sub:true}); sub+=MOULDING; }
+    items.push({id,lines,sub}); total+=sub;
+  });
+  const deposit=Math.round(total*DEPOSIT_RATE*100)/100;
+  return {items,total,deposit,balance:total-deposit,garage:Math.round(total*GARAGE_SHARE)};
+}
+function damageText(id){return dmgLabel(id,S.damage[id])}
+function ensureDamage(id){ if(!S.damage[id]) S.damage[id]={types:[typesFor(id)[0]],sev:0,moulding:false}; }
+
+/* =====================================================================
+   VIEW SWITCHING
+   ===================================================================== */
+function setView(v){
+  S.view=v;
+  $$('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.view===v));
+  ['customer','garage','owner'].forEach(x=>$('#v-'+x).classList.toggle('hidden',x!==v));
+  if(v==='customer') renderCustomer();
+  if(v==='garage') renderGarage();
+  if(v==='owner') renderOwner();
+  if(v!=='customer') Car3D.pause();
+  window.scrollTo(0,0);
+}
+
+/* =====================================================================
+   CUSTOMER APP
+   ===================================================================== */
+const STEP_LABELS = ['Your car','Car found','Pick panels','Damage details','Your price','Choose garage','Book a slot','Pay deposit'];
+
+function renderCustomer(keepScroll){
+  const body=$('#app-body'), top=body.scrollTop;
+  // header and progress
+  const st=S.step, onBook=S.tab==='book';
+  let head='';
+  if(onBook){
+    const showBack = st>1 && st<9;
+    head=`<div class="app-top">
+      ${showBack?'<button class="back" data-act="back" aria-label="Back">&#8592;</button>':'<span class="logo" style="width:30px;height:30px;font-size:16px;border-radius:9px">B</span>'}
+      <div class="app-title">${st===1||st===9?BRAND:STEP_LABELS[st-1]}</div>
+      ${st<9?`<span class="step-n">Step ${st} of 8</span>`:'<span class="tag green">Booked</span>'}</div>
+      <div class="prog">${STEP_LABELS.map((_,i)=>`<i class="${i+1<st||st===9?'done':i+1===st?'cur':''}"></i>`).join('')}</div>`;
+  } else {
+    head=`<div class="app-top"><span class="logo" style="width:30px;height:30px;font-size:16px;border-radius:9px">B</span><div class="app-title">My account</div><span class="tag">${esc(S.cust.name.split(' ')[0]||'Guest')}</span></div>`;
+  }
+  $('#app-head').innerHTML=head;
+  $('#app-nav').innerHTML=`<button data-act="tab" data-t="book" class="${onBook?'on':''}"><span class="ic">&#9881;</span>Book a repair</button>
+    <button data-act="tab" data-t="account" class="${!onBook?'on':''}"><span class="ic">&#9786;</span>My account</button>`;
+
+  let html='';
+  if(!onBook) html=vAccount();
+  else html=[null,vHome,vFound,vPicker,vDamage,vPrice,vGarage,vBook,vPay,vConfirm][st]();
+  body.innerHTML=html;
+  if(onBook && (st===2||st===3)) mountCar(st===3);
+  else Car3D.pause();
+  body.scrollTop = keepScroll?top:0;
+  if(onBook && st===2 && S.looking) lookupTimer();
+}
+
+/* ----- Step 1: Home ----- */
+function vHome(){return `<div class="screen">
+  <div class="hero-wrap">
+    <h1>Instant bodywork prices. Book a trusted local garage in minutes.</h1>
+    <p>Enter your registration. Pick the damaged panels. See a fixed price before you book.</p>
+    <div class="plate"><div class="gb">UK</div><input id="plate" value="${esc(S.plate)}" maxlength="8" placeholder="AB19 CDE" autocomplete="off" aria-label="Number plate"></div>
+    <button class="btn primary block" data-act="find">Find my car</button>
+  </div>
+  <div class="trust">
+    <div><b>&#163;</b>Fixed prices, shown before you book</div>
+    <div><b>&#10003;</b>Local garages, vetted and rated</div>
+    <div><b>10%</b>Pay a 10% deposit only, the rest at the garage</div>
+  </div>
+  <div class="how"><div><span>1</span>Pick panels</div><div><span>2</span>See price</div><div><span>3</span>Book in</div></div>
+  <p class="note" style="justify-content:center;margin-top:16px">Demo with sample data. No payment is taken.</p>
+</div>`}
+
+/* ----- Step 2: Car found (spinner, then result + 3D preview) ----- */
+function vFound(){
+  if(!S.car) return `<div class="screen"><div class="lookup"><span class="spinner" style="width:42px;height:42px;border-width:4px"></span><h2>Looking up ${esc(S.plate)}</h2><p class="muted">Checking vehicle records</p></div></div>`;
+  const c=S.car;
+  return `<div class="screen">
+    <div class="card carinfo">
+      <div style="display:flex;justify-content:space-between;align-items:center"><div class="plate sm"><div class="gb">UK</div><div class="t">${esc(S.plate.toUpperCase())}</div></div><span class="tag green">&#10003; Match found</span></div>
+      <h2>${c.make} ${c.model}</h2>
+      <div class="chipset"><span class="tag">${c.year}</span><span class="tag">${c.body}</span><span class="tag">${c.colour}</span><span class="tag">${c.fuel}</span></div>
+    </div>
+    <div class="car-host" id="car-host"></div>
+    <p class="note">This is your car. Not right? <a href="#" data-act="back" style="color:var(--orange);font-weight:700">Change registration</a></p>
+    <div class="cta" style="margin:10px -16px 0"><button class="btn primary block" data-act="next">Select damaged panels</button></div>
+  </div>`;
+}
+function lookupTimer(){
+  setTimeout(()=>{ if(S.step===2 && S.tab==='book'){ S.looking=false; S.car=BRAND_CAR; renderCustomer(); } },1000);
+}
+
+/* ----- Step 3: 3D panel picker ----- */
+function vPicker(){
+  const groups=GROUPS.map(g=>`<div class="plist"><h4>${g}</h4><div class="pl">${Object.keys(PANELS).filter(k=>PANELS[k].g===g).map(k=>`<button class="pchip ${S.panels.includes(k)?'on':''}" data-act="ptoggle" data-id="${k}">${PANELS[k].n}</button>`).join('')}</div></div>`).join('');
+  return `<div class="screen">
+    <h2 style="font-size:20px">Tap the damaged panels</h2>
+    <p class="muted small" style="margin-top:4px">Select as many as you need. Drag the car to turn it.</p>
+    <div class="car-host" id="car-host"></div>
+    <div class="card" style="padding:6px 14px 14px"><h3 style="font-size:14px;margin-top:10px">Or choose from the list</h3>${groups}</div>
+    <div class="cta" style="margin:10px -16px 0"><div class="sum"><b id="pcount">${S.panels.length} panel${S.panels.length===1?'':'s'}</b>selected</div><button class="btn primary" id="pnext" data-act="next" ${S.panels.length?'':'disabled'}>Continue</button></div>
+  </div>`;
+}
+function togglePanel(id){
+  const i=S.panels.indexOf(id);
+  if(i>=0){S.panels.splice(i,1);delete S.damage[id];} else {S.panels.push(id);ensureDamage(id);}
+  Car3D.setSelected(S.panels);
+  $$('.pchip').forEach(b=>b.classList.toggle('on',S.panels.includes(b.dataset.id)));
+  const n=S.panels.length, c=$('#pcount'), nx=$('#pnext');
+  if(c) c.textContent=`${n} panel${n===1?'':'s'}`;
+  if(nx) nx.disabled=!n;
+}
+
+/* ----- Step 4: damage per panel ----- */
+function vDamage(){
+  const cards=S.panels.map(id=>{
+    ensureDamage(id); const d=S.damage[id], isDoor=PANELS[id].c==='door';
+    return `<div class="card dmg" data-p="${id}">
+      <h3>${pname(id)}</h3>
+      <div class="chips">${typesFor(id).map(t=>`<button class="chip ${d.types.includes(t)?'on':''}" data-act="dtype" data-p="${id}" data-t="${t}">${t}</button>`).join('')}</div>
+      <div class="sev"><label>Severity <b data-sevl="${id}">${SEVN[d.sev]}</b></label>
+        <input type="range" min="0" max="2" step="1" value="${d.sev}" data-range="${id}" aria-label="Severity for ${pname(id)}">
+        <div class="sl"><span>Light</span><span>Medium</span><span>Heavy</span></div></div>
+      ${isDoor?`<label class="check"><input type="checkbox" data-moulding="${id}" ${d.moulding?'checked':''}> Trim or moulding damaged too (+${money(MOULDING)})</label>`:''}
+    </div>`}).join('');
+  return `<div class="screen">
+    <h2 style="font-size:20px">Tell us what happened</h2>
+    <p class="muted small" style="margin:4px 0 12px">Choose all that apply for each panel.</p>
+    ${cards}
+    <h3 style="font-size:15px;margin:18px 0 8px">Add photos</h3>
+    <label class="drop"><input type="file" id="photo-in" accept="image/*" multiple hidden>Tap to add photos<br><span class="small">Clear shots from 1 to 2 metres help the garage confirm your price</span></label>
+    <div class="thumbs" id="thumbs">${thumbsHtml()}</div>
+    <p class="small" style="margin-top:6px"><a href="#" data-act="samplephoto" style="color:var(--orange);font-weight:700">Add a sample photo</a> <span class="muted">(demo)</span></p>
+    <label class="drop" style="margin-top:10px;padding:12px"><input type="file" id="video-in" accept="video/*" hidden><span id="vid-l">${S.video?'Video added: '+esc(S.video):'Optional: add a short video'}</span></label>
+    <div class="cta" style="margin:10px -16px 0"><button class="btn primary block" data-act="next">See my price</button></div>
+  </div>`;
+}
+function thumbsHtml(){ return S.photos.map(u=>`<img src="${u}" alt="Damage photo">`).join('') || '<div class="ph">No photos yet</div>'; }
+const SAMPLE_SVG = n=>'data:image/svg+xml;utf8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><rect width="160" height="160" fill="#c9d2de"/><rect x="0" y="95" width="160" height="65" fill="#9aa5b5"/><rect x="25" y="55" width="110" height="52" rx="12" fill="#f3f5f8"/><path d="M${50+n*8} 70 l30 22" stroke="#7b8594" stroke-width="3"/><text x="80" y="140" font-size="11" text-anchor="middle" fill="#fff" font-family="sans-serif">sample photo ${n}</text></svg>`);
+
+/* ----- Step 5: price ----- */
+function vPrice(){
+  const q=quote();
+  const v=BRAND_CAR;
+  return `<div class="screen">
+    <h2 style="font-size:20px">Your instant price</h2>
+    <p class="muted small" style="margin:4px 0 12px">${v.make} ${v.model} &middot; ${esc(S.plate.toUpperCase())}</p>
+    ${q.items.map(it=>`<div class="card" style="margin-bottom:10px">
+      <div class="line" style="border:0;padding:0 0 4px"><b>${pname(it.id)}</b><b>${money(it.sub)}</b></div>
+      ${it.lines.map(l=>`<div class="line sub"><span>${l.l}</span><span>${l.sub?'+':''}${money(l.a)}</span></div>`).join('')}
+    </div>`).join('')}
+    <div class="total">
+      <div class="r"><span>Total price</span><span class="big">${money(q.total)}</span></div>
+      <div class="r small" style="color:#c3cee0"><span>All in, including VAT</span><span></span></div>
+      <div class="dep"><div class="r"><span>Deposit today (10%)</span><b>${money(q.deposit)}</b></div><div class="r small" style="color:#c3cee0"><span>Balance paid at the garage</span><span>${money(q.balance)}</span></div></div>
+    </div>
+    <p class="note"><span>&#9432;</span><span>Estimated price, confirmed by the garage after photos. If the garage changes the price you can accept it or cancel and get your deposit back.</span></p>
+    <div class="cta" style="margin:10px -16px 0"><div class="sum"><b>${money(q.total)}</b>total</div><button class="btn primary" data-act="next">Choose a garage</button></div>
+  </div>`;
+}
+
+/* ----- Step 6: garage list + map ----- */
+function mapSvg(){
+  const pins=GARAGES.map((g,i)=>`<g class="pin" data-act="gpick" data-id="${g.id}" transform="translate(${g.x},${g.y})">
+      <path d="M0 0 C-11 -12 -14 -20 -14 -26 a14 14 0 1 1 28 0 C14 -20 11 -12 0 0Z" fill="${S.garageId===g.id?'#FF6A1A':'#0F1B2D'}" stroke="#fff" stroke-width="2"/>
+      <text y="-21" text-anchor="middle" font-size="12" font-weight="800" fill="#fff" font-family="Manrope,sans-serif">${i+1}</text></g>`).join('');
+  return `<svg viewBox="0 0 320 190" role="img" aria-label="Map of garages near W5">
+    <rect width="320" height="190" fill="#e8eef4"/>
+    <path d="M0 168 C60 150 110 178 170 165 S280 150 320 170 V190 H0Z" fill="#bcd6ea"/>
+    <rect x="18" y="20" width="62" height="40" rx="10" fill="#cfe6cf"/><rect x="170" y="110" width="58" height="34" rx="10" fill="#cfe6cf"/>
+    <g stroke="#fff" stroke-linecap="round" fill="none"><path d="M0 80 H320" stroke-width="9"/><path d="M110 0 V190" stroke-width="9"/><path d="M0 130 C80 120 160 140 320 112" stroke-width="6"/><path d="M200 0 L260 190" stroke-width="6"/><path d="M0 30 L320 52" stroke-width="4"/><path d="M40 190 L70 80" stroke-width="4"/></g>
+    <text x="12" y="76" font-size="8" fill="#7d8aa0" font-family="Manrope">UXBRIDGE RD</text><text x="124" y="14" font-size="8" fill="#7d8aa0" font-family="Manrope">EALING RD</text>
+    <circle cx="140" cy="108" r="14" fill="#2d7ff9" opacity=".18"/><circle cx="140" cy="108" r="6" fill="#2d7ff9" stroke="#fff" stroke-width="2.5"/><text x="140" y="126" font-size="9" font-weight="800" text-anchor="middle" fill="#1d4ed8" font-family="Manrope">W5</text>
+    ${pins}</svg>`;
+}
+function slotText(g){ const d=dayDate(g.day); return `${g.day===1?'Tomorrow':fmtDay(d)}, ${g.time}`; }
+function vGarage(){
+  return `<div class="screen">
+    <h2 style="font-size:20px">Garages near you</h2>
+    <div class="pc" style="margin-top:10px"><input id="pcode" value="W5" aria-label="Postcode" maxlength="8"><button class="btn navy sm" data-act="pcsearch">Update</button></div>
+    <div class="map" id="map">${mapSvg()}</div>
+    ${GARAGES.map((g,i)=>`<button class="card gcard ${S.garageId===g.id?'on':''}" data-act="gpick" data-id="${g.id}">
+      <div class="row"><div><h3>${i+1}. ${g.name}</h3><div class="small muted" style="margin-top:2px">${g.area} &middot; ${g.dist} miles</div></div><div class="stars">&#9733; ${g.rating}<div class="small muted" style="font-weight:600">${g.reviews} reviews</div></div></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><span class="tag green">Next slot: ${slotText(g)}</span>${g.mobile?'<span class="tag orange">Mobile repair available</span>':''}<span class="tag">Vetted partner</span></div>
+    </button>`).join('')}
+    <div class="cta" style="margin:10px -16px 0"><button class="btn primary block" data-act="next" ${S.garageId?'':'disabled'} id="gnext">${S.garageId?'Book with '+garage(S.garageId).name:'Pick a garage'}</button></div>
+  </div>`;
+}
+
+/* ----- Step 7: calendar + details ----- */
+function vBook(){
+  const g=garage(S.garageId||'g1');
+  if(S.date===null){ S.date=g.day; }
+  const days=[...Array(7)].map((_,i)=>i+1);
+  return `<div class="screen">
+    <h2 style="font-size:20px">Pick a time</h2>
+    <p class="muted small" style="margin:4px 0 12px">${g.name}${g.mobile?' &middot; mobile repair available':''}</p>
+    <div class="days">${days.map(o=>{const d=dayDate(o);return `<button class="day ${S.date===o?'on':''}" data-act="dday" data-o="${o}"><small>${d.toLocaleDateString('en-GB',{weekday:'short'})}</small><span>${d.getDate()}</span></button>`}).join('')}</div>
+    <div class="slots">${SLOTS.map((t,i)=>{const off=(S.date*7+i*3)%4===0&&!(S.date===g.day&&t===g.time);return `<button class="slot ${S.slot===t&&!off?'on':''}" data-act="dslot" data-t="${t}" ${off?'disabled':''}>${t}</button>`}).join('')}</div>
+    <h3 style="font-size:15px;margin:6px 0 10px">Your details</h3>
+    <div class="card">
+      <div class="fld"><label>Full name</label><input data-cust="name" value="${esc(S.cust.name)}" autocomplete="off"></div>
+      <div class="fld"><label>Mobile number</label><input data-cust="phone" value="${esc(S.cust.phone)}" inputmode="tel"></div>
+      <div class="fld" style="margin:0"><label>Email</label><input data-cust="email" value="${esc(S.cust.email)}" inputmode="email"></div>
+      <label class="check"><input type="checkbox" data-custacc ${S.cust.account?'checked':''}> Create an account to track my repair and message the garage</label>
+    </div>
+    <p class="note"><span>&#128274;</span><span>Your phone number is never shared with the garage. All messages go through ${BRAND}.</span></p>
+    <div class="cta" style="margin:10px -16px 0"><button class="btn primary block" data-act="next">Continue to deposit</button></div>
+  </div>`;
+}
+
+/* ----- Step 8: pay deposit ----- */
+function vPay(){
+  const q=quote(), g=garage(S.garageId), d=dayDate(S.date);
+  return `<div class="screen">
+    <h2 style="font-size:20px">Pay your deposit</h2>
+    <div class="card" style="margin:12px 0">
+      <div class="line"><span class="muted">Garage</span><b>${g.name}</b></div>
+      <div class="line"><span class="muted">When</span><b>${fmtDay(d)}, ${S.slot}</b></div>
+      <div class="line"><span class="muted">Total price</span><b>${money(q.total)}</b></div>
+      <div class="line"><span class="muted">Balance at the garage</span><b>${money(q.balance)}</b></div>
+    </div>
+    <div class="secure">&#128274; Secure checkout. Card details are encrypted.</div>
+    <div class="cardform">
+      <div class="fld"><label>Card number</label><input id="cc" value="4242 4242 4242 4242" inputmode="numeric" maxlength="19"></div>
+      <div class="row2"><div class="fld"><label>Expiry</label><input value="12 / 29"></div><div class="fld"><label>CVC</label><input value="123" maxlength="4"></div></div>
+      <div class="fld" style="margin:0"><label>Name on card</label><input value="${esc(S.cust.name)}"></div>
+    </div>
+    <p class="note"><span>&#9432;</span><span>Test card shown for the demo. Your deposit is refunded in full if the garage cannot do the job.</span></p>
+    <div class="cta" style="margin:10px -16px 0"><button class="btn primary block" data-act="pay" id="paybtn">Pay ${money(q.deposit)} deposit</button></div>
+  </div>`;
+}
+
+/* ----- Step 9: confirmation ----- */
+const TL = [['Booked','Deposit received'],['Garage confirmed','Garage reviews your photos'],['In repair','Work starts on the day'],['Ready for collection','We text you']];
+function timelineHtml(stage){
+  return `<ul class="timeline">${TL.map((t,i)=>`<li class="${i<stage||stage>=4?'done':i===stage?'cur':''}"><span class="dot">${i<stage||stage>=4?'&#10003;':''}</span><div>${t[0]}<small>${t[1]}</small></div></li>`).join('')}</ul>`;
+}
+function vConfirm(){
+  const b=S.booking; if(!b) return '';
+  const g=garage(b.garageId);
+  return `<div class="screen">
+    <div style="text-align:center"><div class="okmark">&#10003;</div><h2 style="font-size:22px">You are booked in</h2><p class="muted" style="margin:4px 0 12px">Deposit of ${money(b.q.deposit)} paid</p>
+    <div class="ref">${b.ref}</div><div class="small muted">Booking reference</div></div>
+    <div class="card" style="margin-top:16px">
+      <div class="line"><span class="muted">Vehicle</span><b>${BRAND_CAR.make} ${BRAND_CAR.model}</b></div>
+      <div class="line"><span class="muted">Garage</span><b>${g.name}</b></div>
+      <div class="line"><span class="muted">Date and time</span><b>${fmtDay(dayDate(b.date))}, ${b.slot}</b></div>
+      <div class="line"><span class="muted">Balance at garage</span><b>${money(b.q.balance)}</b></div>
+    </div>
+    <div class="sec-t">Repair scope</div>
+    <div class="card">${b.panels.map(id=>`<div class="line"><span>${pname(id)}</span><b style="white-space:normal;text-align:right">${esc(damageTextOf(b,id))}</b></div>`).join('')}</div>
+    <div class="sec-t">What happens next</div>
+    <div class="card"><ol class="steps-next"><li>The garage checks your photos and confirms your price.</li><li>You get a reminder text the day before.</li><li>Pay the balance of ${money(b.q.balance)} at the garage when you collect.</li></ol></div>
+    <div class="sec-t">Repair status</div>
+    <div class="card">${timelineHtml(b.stage)}</div>
+    <div style="display:grid;gap:10px;margin:16px 0">
+      <button class="btn navy block" data-act="tab" data-t="account">Go to my account</button>
+      <button class="btn ghost block" data-act="newquote">Start another quote</button>
+    </div>
+  </div>`;
+}
+
+/* ----- My account tab ----- */
+function vAccount(){
+  const b=S.booking;
+  const conv=[{k:'past',n:'Acton Panel and Paint'}]; if(b&&b.status!=='declined') conv.unshift({k:'live',n:garage(b.garageId).name});
+  if(!conv.find(c=>c.k===S.thread)) S.thread=conv[0].k;
+  const msgs=S.threads[S.thread];
+  return `<div class="screen">
+    <div class="sec-t" style="margin-top:0">My vehicles</div>
+    <div class="card" style="display:flex;gap:12px;align-items:center;margin-bottom:8px"><div class="plate sm"><div class="gb">UK</div><div class="t">${esc(S.plate.toUpperCase())}</div></div><div><b>${BRAND_CAR.make} ${BRAND_CAR.model}</b><div class="small muted">${BRAND_CAR.year} &middot; ${BRAND_CAR.colour}</div></div></div>
+    <div class="card" style="display:flex;gap:12px;align-items:center"><div class="plate sm"><div class="gb">UK</div><div class="t">LK16 VXA</div></div><div><b>Vauxhall Corsa</b><div class="small muted">2016 &middot; Silver</div></div></div>
+    <div class="sec-t">My jobs</div>
+    ${b?`<div class="card" style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;align-items:center"><b>${b.ref}</b><span class="tag ${b.status==='declined'?'red':'orange'}">${b.status==='declined'?'Needs new garage':TL[Math.min(b.stage,3)][0]}</span></div><div class="small muted" style="margin:4px 0 8px">${BRAND_CAR.make} ${BRAND_CAR.model} &middot; ${b.panels.length} panel${b.panels.length===1?'':'s'} &middot; ${fmtDay(dayDate(b.date))}</div><button class="btn ghost sm" data-act="tab" data-t="book" data-conf="1">View status</button></div>`:''}
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>Rear bumper scuff</b><span class="tag green">Completed</span></div><div class="small muted" style="margin:4px 0 8px">Vauxhall Corsa &middot; 12 Sep &middot; ${money(150)}</div><button class="btn ghost sm" data-act="invoice">View invoice</button></div>
+    <div class="sec-t">Messages</div>
+    <div class="card">
+      <div class="pillrow">${conv.map(c=>`<button class="chip ${S.thread===c.k?'on':''}" data-act="thread" data-k="${c.k}">${esc(c.n)}</button>`).join('')}</div>
+      <div class="thread" id="thread">${msgs.length?msgs.map(m=>`<div class="msg ${m.f}">${esc(m.t)}<small>${m.w}</small></div>`).join(''):'<p class="muted small">No messages yet.</p>'}</div>
+      <div class="sendrow"><input id="msg-in" placeholder="Write a message" aria-label="Message"><button class="btn primary sm" data-act="send">Send</button></div>
+      <p class="note"><span>&#128274;</span><span>Messages go through ${BRAND}. Phone numbers are never shown.</span></p>
+    </div>
+  </div>`;
+}
+function showInvoice(){
+  modal(`<div style="display:flex;justify-content:space-between;align-items:center"><h3>Invoice INV-2031</h3><button class="btn ghost sm" data-close>Close</button></div>
+  <p class="small muted" style="margin:4px 0 12px">${BRAND} &middot; 12 Sep &middot; Paid</p>
+  <div class="line"><span>Rear bumper scuff repair, light</span><b>${money(150)}</b></div><div class="line"><span>VAT included</span><b>${money(25)}</b></div>
+  <div class="line"><span>Deposit paid online</span><b>-${money(15)}</b></div><div class="line"><span>Balance paid at garage</span><b>${money(135)}</b></div>
+  <div class="total" style="margin-top:14px"><div class="r"><span>Total paid</span><b style="font-size:22px">${money(150)}</b></div></div>`);
+}
+
+/* ----- Customer navigation ----- */
+function go(step){ S.step=step; renderCustomer(); }
+function nextStep(){
+  const st=S.step;
+  if(st===4){ for(const id of S.panels){ if(!S.damage[id].types.length){ toast('Choose at least one damage type for '+pname(id)); return; } } }
+  if(st===7){
+    if(!S.slot){ toast('Pick a time slot first'); return; }
+    const c=S.cust; if(!c.name.trim()||!c.phone.trim()||!/.+@.+\..+/.test(c.email)){ toast('Please complete your details'); return; }
+  }
+  if(st===3 && !S.panels.length) return;
+  if(st===6 && !S.garageId) return;
+  go(st+1);
+}
+function doPay(){
+  if(S.paying) return; S.paying=true;
+  const btn=$('#paybtn'); btn.disabled=true; btn.innerHTML='<span class="spinner" style="width:18px;height:18px;border-width:3px"></span> Processing';
+  setTimeout(()=>{
+    S.paying=false;
+    const q=quote();
+    S.booking={ref:'BW-'+(48000+Math.floor(Math.random()*900)+17), garageId:S.garageId, date:S.date, slot:S.slot, panels:[...S.panels], damage:JSON.parse(JSON.stringify(S.damage)),
+      photos:[...S.photos], q, stage:0, status:'new', photosRequested:false, created:new Date()};
+    S.threads.live=[{f:'g',t:`Hi ${S.cust.name.split(' ')[0]}, thanks for booking. We are checking your photos now and will confirm shortly.`,w:'Just now'}];
+    S.thread='live';
+    go(9);
+  },1400);
+}
+
+/* =====================================================================
+   3D CAR (three.js, loaded lazily so the rest of the demo works offline)
+   ===================================================================== */
+const Car3D = (()=>{
+  let T, renderer, scene, camera, controls, root, raycaster, mouse, ro;
+  const meshesBy={}; const all=[]; let hovered=null, selected=new Set(), interactive=false, host=null, ready=false, failed=false, loading=null, running=false, down=null, fallbackNote=null;
+  const ORANGE=0xFF6A1A, PAINT=0xF2F4F7;
+  const CAR_MODEL_URL=new URL('models/hatchback.json',location.href).href;
+
+  async function load(){
+    if(loading) return loading;
+    loading=(async()=>{
+      try{
+        T = await import('three');
+        const {OrbitControls}=await import('three/addons/controls/OrbitControls.js');
+        const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
+        let RoomEnv=null; try{ RoomEnv=(await import('three/addons/environments/RoomEnvironment.js')).RoomEnvironment; }catch(e){}
+        renderer=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+        renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+        renderer.shadowMap.enabled=true; renderer.shadowMap.type=T.PCFSoftShadowMap;
+        renderer.outputColorSpace=T.SRGBColorSpace; renderer.toneMapping=T.ACESFilmicToneMapping; renderer.toneMappingExposure=1.25;
+        scene=new T.Scene();
+        if(RoomEnv){ const pm=new T.PMREMGenerator(renderer); scene.environment=pm.fromScene(new RoomEnv(),0.04).texture; }
+        scene.add(new T.HemisphereLight(0xffffff,0x8899aa,.5));
+        const rim=new T.DirectionalLight(0xdbe7ff,.8); rim.position.set(-5,3,-4); scene.add(rim);
+        const sun=new T.DirectionalLight(0xffffff,1.3); sun.position.set(4,7,5); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024);
+        Object.assign(sun.shadow.camera,{left:-4,right:4,top:4,bottom:-4,near:1,far:22}); sun.shadow.radius=4; scene.add(sun);
+        const ground=new T.Mesh(new T.CircleGeometry(7,48),new T.ShadowMaterial({opacity:.22})); ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
+        const ring=new T.Mesh(new T.RingGeometry(3.3,3.38,64),new T.MeshBasicMaterial({color:0xb5c0d0,transparent:true,opacity:.6})); ring.rotation.x=-Math.PI/2; ring.position.y=.005; scene.add(ring);
+        camera=new T.PerspectiveCamera(36,1,.1,60); camera.position.set(4.5,1.9,4.7);
+        controls=new OrbitControls(camera,renderer.domElement);
+        controls.target.set(0,.65,0); controls.enablePan=false; controls.enableZoom=false; controls.enableDamping=true; controls.dampingFactor=.08;
+        controls.maxPolarAngle=Math.PI*.49; controls.autoRotate=true; controls.autoRotateSpeed=1.0;
+        controls.addEventListener('start',()=>{controls.autoRotate=false});
+        raycaster=new T.Raycaster(); mouse=new T.Vector2();
+        await buildCar(GLTFLoader);
+        const el=renderer.domElement;
+        el.addEventListener('pointermove',onMove); el.addEventListener('pointerleave',()=>setHover(null));
+        el.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY}});
+        el.addEventListener('pointerup',e=>{ if(down && Math.hypot(e.clientX-down.x,e.clientY-down.y)<6 && interactive){ const id=pick(e); if(id) togglePanel(id); } down=null; });
+        ro=new ResizeObserver(resize);
+        ready=true;
+      }catch(err){ console.warn('3D unavailable:',err.message); failed=true; }
+    })();
+    return loading;
+  }
+
+  async function buildCar(GLTFLoader){
+    // Realistic CC0 hatchback (mint.gg, single mesh). We split it into tappable panels here by
+    // sorting every triangle into a panel from where it sits on the car and which way it faces.
+    // Model units: length z -0.95..0.95 (front is +z), height y -0.366..0.372, car left is +x.
+    root=new T.Group(); scene.add(root);
+    const cv=document.createElement('canvas'); cv.width=cv.height=128; const cx=cv.getContext('2d');
+    const gr=cx.createRadialGradient(64,64,6,64,64,64); gr.addColorStop(0,'rgba(10,20,40,.55)'); gr.addColorStop(1,'rgba(10,20,40,0)'); cx.fillStyle=gr; cx.fillRect(0,0,128,128);
+    const blob=new T.Mesh(new T.PlaneGeometry(2.6,4.8),new T.MeshBasicMaterial({map:new T.CanvasTexture(cv),transparent:true,depthWrite:false}));
+    blob.rotation.x=-Math.PI/2; blob.position.y=.012; scene.add(blob);
+    // the model ships as base64 inside JSON so it can be served alongside the page
+    const pack=await (await fetch(CAR_MODEL_URL)).json();
+    const bin=Uint8Array.from(atob(pack.glb),ch=>ch.charCodeAt(0));
+    const gltf=await new GLTFLoader().parseAsync(bin.buffer,'');
+    let src=null; gltf.scene.traverse(o=>{ if(o.isMesh&&!src) src=o; });
+    const g=src.geometry.index?src.geometry.toNonIndexed():src.geometry;
+    const P=g.attributes.position, N=g.attributes.normal, U=g.attributes.uv;
+    const WZ={f:.58,r:-.63}, WY=-.2, WR=.172;
+    const classify=(x,y,z,nx,ny,nz)=>{
+      const side=x>0?'l':'r', ax=Math.abs(x);
+      for(const k of ['f','r']){ const d=Math.hypot(y-WY,z-WZ[k]); if(d<WR && ax>.3) return 'wheel_'+k+side; }
+      if(ax>.43 && y>.02 && y<.17 && z>.2 && z<.42) return side+'_mirror';
+      if(z>.74){ if(ax>.2 && y>-.08 && y<.08 && nz>.2) return 'headlights'; if(y<-.02 || nz>.55) return 'fbump'; }
+      if(z<-.8){ if(ax>.26 && y>-.02 && y<.16) return 'taillights'; if(y<-.06) return 'rbump'; return 'tailgate'; }
+      if(z<-.62 && y>.05 && ny>.2 && nz<-.15) return 'tailgate';
+      const up=ny>.55;
+      if(up && z>.42) return 'bonnet';
+      if(z>.1 && z<=.48 && y>.08 && ny>.25 && nz>.15) return 'windscreen';
+      if(up && y>.22) return 'roof';
+      if(z>.4) return 'f'+side+'_wing';
+      if(z<-.42) return 'r'+side+'_quarter';
+      if(y<-.25) return z>-.02?'f'+side+'_door':'r'+side+'_door';
+      return z>-.02?'f'+side+'_door':'r'+side+'_door';
+    };
+    const buckets={}; const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),e1=new T.Vector3(),e2=new T.Vector3();
+    for(let i=0;i<P.count;i+=3){
+      a.fromBufferAttribute(P,i); b.fromBufferAttribute(P,i+1); c.fromBufferAttribute(P,i+2);
+      const n=e1.subVectors(b,a).cross(e2.subVectors(c,a)).normalize();
+      const id=classify((a.x+b.x+c.x)/3,(a.y+b.y+c.y)/3,(a.z+b.z+c.z)/3,n.x,n.y,n.z);
+      const B=buckets[id]||(buckets[id]={p:[],n:[],u:[]});
+      for(let k=0;k<3;k++){ B.p.push(P.getX(i+k),P.getY(i+k),P.getZ(i+k)); if(N) B.n.push(N.getX(i+k),N.getY(i+k),N.getZ(i+k)); if(U) B.u.push(U.getX(i+k),U.getY(i+k)); }
+    }
+    const S=4.6/1.9; root.scale.setScalar(S); root.position.y=.366*S;
+    Object.entries(buckets).forEach(([id,B])=>{
+      const geo=new T.BufferGeometry(); geo.setAttribute('position',new T.Float32BufferAttribute(B.p,3));
+      if(B.n.length) geo.setAttribute('normal',new T.Float32BufferAttribute(B.n,3)); else geo.computeVertexNormals();
+      if(B.u.length) geo.setAttribute('uv',new T.Float32BufferAttribute(B.u,2));
+      const mat=src.material.clone(); mat.emissive=new T.Color(0); add(id,geo,mat,0,0,0,'tex');
+    });
+    all.forEach(m=>{ m.userData.mat=m.material; });
+  }
+  // selectable mesh belonging to panel id. 'tex' meshes keep their texture and glow orange when selected
+  function add(id,geo,mat,x,y,z,mode='tex'){
+    const m=new T.Mesh(geo,mat); m.position.set(x,y,z);
+    m.castShadow=true; m.userData={id,mode,base:mat.color.clone()};
+    root.add(m); (meshesBy[id]=meshesBy[id]||[]).push(m); all.push(m); return m;
+  }
+
+  function paintMesh(m){
+    const id=m.userData.id, sel=selected.has(id), hov=hovered===id, mat=m.material;
+    if(m.userData.mode==='paint'){ mat.color.copy(sel?new T.Color(ORANGE):m.userData.base); }
+    if(m.userData.mode==='tex'){ mat.color.copy(sel?new T.Color(0xffc49a):m.userData.base); mat.emissive.set(sel||hov?ORANGE:0x000000); mat.emissiveIntensity=sel?.55:hov?.35:1; return; }
+    if(mat.emissive){
+      if(sel) { mat.emissive.set(ORANGE); mat.emissiveIntensity=m.userData.mode==='paint'?.18:.55; }
+      else if(hov){ mat.emissive.set(ORANGE); mat.emissiveIntensity=.5; }
+      else { mat.emissive.set(m.userData.id==='headlights'?0x445566:m.userData.id==='taillights'?0x400008:0x000000); mat.emissiveIntensity=1; }
+    }
+  }
+  function refresh(){ all.forEach(paintMesh); }
+  function setHover(id){
+    if(hovered===id) return; hovered=id; refresh();
+    const lb=host&&host.querySelector('.car-label'); if(lb){ lb.textContent=id?PANELS[id].n:''; lb.classList.toggle('on',!!id); }
+    if(renderer) renderer.domElement.style.cursor=id&&interactive?'pointer':'grab';
+  }
+  function pick(e){
+    const r=renderer.domElement.getBoundingClientRect();
+    mouse.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);
+    raycaster.setFromCamera(mouse,camera);
+    const hit=raycaster.intersectObjects(all,false)[0];
+    return hit?hit.object.userData.id:null;
+  }
+  function onMove(e){ if(!interactive||e.pointerType==='touch') return; if(e.buttons) return; setHover(pick(e)); }
+  function resize(){
+    if(!host||!renderer) return; const w=host.clientWidth,h=host.clientHeight; if(!w||!h) return;
+    renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix();
+  }
+  function loop(){
+    if(!running) return; requestAnimationFrame(loop);
+    if(!host||!host.isConnected) return;
+    controls.update(); renderer.render(scene,camera);
+  }
+  return {
+    async mount(h,inter){
+      host=h; interactive=inter; h.innerHTML='<div class="car-fallback"><span class="spinner"></span><br>Loading 3D car</div>';
+      await load();
+      if(host!==h) return;
+      if(failed||!ready){ h.innerHTML='<div class="car-fallback">3D view could not load here.<br>Use the panel list below to continue.</div>'; return; }
+      h.innerHTML=''; h.appendChild(renderer.domElement);
+      h.insertAdjacentHTML('beforeend','<div class="car-label"></div>'+(inter?'<div class="car-hint">Drag to rotate &middot; tap a panel to select</div>':''));
+      renderer.domElement.style.touchAction='none';
+      controls.autoRotate=!inter||!controls._touched; controls.enableRotate=true; hovered=null; refresh();
+      ro.disconnect(); ro.observe(h); resize();
+      if(!running){ running=true; loop(); }
+    },
+    setSelected(ids){ selected=new Set(ids); if(ready) refresh(); },
+    pause(){ running=false; host=null; },
+    resume(){ if(ready&&!running){running=true;loop();} },
+    isReady:()=>ready,
+    _debugColors(){ const L=Object.keys(meshesBy).sort(); all.forEach(m=>{ m.userData.mode='dbg'; m.material=new T.MeshBasicMaterial({color:new T.Color().setHSL((L.indexOf(m.userData.id)*0.618)%1,.8,.5)}); }); return L; },
+    // test and demo hooks: jump the camera to a named view, and find where a panel sits on screen
+    setView(name){ const p={side:[8.4,1.2,.01],iso:[4.5,1.9,4.7],rear:[-4.2,2.2,-5.0],front:[-3.5,1.6,5.6]}[name]; if(!ready||!p) return; camera.position.set(...p); controls.autoRotate=false; controls.update(); renderer.render(scene,camera); },
+    screenPos(id){ const box=new T.Box3(); meshesBy[id].forEach(m=>box.expandByObject(m)); const c=box.getCenter(new T.Vector3()).project(camera); const r=renderer.domElement.getBoundingClientRect(); return {x:r.left+(c.x+1)/2*r.width,y:r.top+(1-c.y)/2*r.height}; }
+  };
+})();
+function mountCar(inter){
+  const h=$('#car-host'); if(!h) return;
+  Car3D.setSelected(S.panels);
+  Car3D.mount(h,inter).then(()=>Car3D.resume());
+}
+
+/* =====================================================================
+   GARAGE PARTNER VIEW
+   ===================================================================== */
+const GNAV=[['requests','New requests','&#9993;'],['calendar','Calendar','&#128197;'],['jobs','Jobs','&#128295;'],['earnings','Earnings','&#163;'],['profile','Profile','&#9881;']];
+function renderGarage(){
+  const b=S.booking, pend=(b&&b.status==='new'?1:0)+(S.sample==='new'?1:0);
+  const nav=GNAV.map(n=>`<button class="nv ${S.gSection===n[0]?'on':''}" data-act="gsec" data-s="${n[0]}"><span>${n[2]}</span>${n[1]}${n[0]==='requests'&&pend?`<span class="cnt">${pend}</span>`:''}</button>`).join('');
+  const sections={requests:gRequests,calendar:gCalendar,jobs:gJobs,earnings:gEarnings,profile:gProfile};
+  $('#v-garage').innerHTML=`<div class="gwrap"><aside class="side"><div class="who"><span class="logo" style="width:30px;height:30px;font-size:16px;border-radius:9px">B</span><b style="margin-top:8px">${garage((b&&b.garageId)||'g1').name}</b><span class="small muted">${BRAND} partner</span></div>${nav}<div class="privacy">&#128274; Customer contact goes through the platform.</div></aside><div class="gmain">${sections[S.gSection]()}</div></div>`;
+}
+function photosHtml(arr){
+  if(arr&&arr.length) return `<div class="thumbs">${arr.map(u=>`<img src="${u}" alt="Customer photo" style="width:84px;height:84px">`).join('')}</div>`;
+  return `<div class="thumbs"><div class="ph" style="width:84px;height:84px">No photo in demo</div><div class="ph" style="width:84px;height:84px">No photo in demo</div></div>`;
+}
+function gRequests(){
+  const b=S.booking; let h=`<h1>New requests</h1><p class="sub">Review the photos, then accept or ask for more.</p><div class="banner">&#128274; Customer contact goes through the platform. You will never see a phone number or email.</div>`;
+  if(b){
+    const first=S.cust.name.split(' ')[0], g=garage(b.garageId);
+    const st=b.status;
+    h+=`<div class="card req"><div class="req-h"><div><b style="font-size:17px">${BRAND_CAR.make} ${BRAND_CAR.model}, ${BRAND_CAR.year}</b><div class="small muted">${b.ref} &middot; received just now</div></div>${st==='new'?'<span class="tag orange">New request</span>':st==='accepted'?'<span class="tag green">Accepted</span>':'<span class="tag red">Declined</span>'}${b.photosRequested&&st==='new'?'<span class="tag amber">More photos requested</span>':''}</div>
+      <div class="req-b"><div>
+        <dl class="kv"><dt>Customer</dt><dd>${esc(first)} (via platform)</dd><dt>Area</dt><dd>W5 Ealing</dd><dt>Requested slot</dt><dd>${fmtLong(dayDate(b.date))}, ${b.slot}</dd><dt>Colour</dt><dd>${BRAND_CAR.colour}</dd><dt>Type</dt><dd>${BRAND_CAR.body}</dd></dl>
+        <div class="tbl"><table><thead><tr><th>Panel</th><th>Damage</th></tr></thead><tbody>${b.panels.map(id=>`<tr><td><b>${pname(id)}</b></td><td>${esc(damageTextOf(b,id))}</td></tr>`).join('')}</tbody></table></div>
+        <div class="sec-t">Customer photos</div>${photosHtml(b.photos)}
+      </div><div>
+        <div class="payout"><span class="small" style="font-weight:700">Agreed price paid to you</span><b>${money(b.q.garage)}</b><span class="small">Paid on completion, every Friday</span></div>
+        <p class="small muted" style="margin-top:12px">The price is agreed before you accept. If the photos show more damage, ask for a revised quote through the platform.</p>
+      </div></div>
+      ${st==='new'?`<div class="req-f"><button class="btn green" data-act="gaccept">Accept job</button><button class="btn ghost" data-act="gphotos">Request more photos</button><button class="btn danger" data-act="gdecline">Decline</button></div>`:st==='accepted'?`<div class="req-f"><span class="small" style="font-weight:700">Job added to your board.</span><button class="btn ghost sm" data-act="gsec" data-s="jobs">Open jobs board</button></div>`:''}
+    </div>`;
+  } else {
+    h+=`<div class="card" style="margin-bottom:16px;border:2px dashed #c3ccd9;box-shadow:none"><b>Waiting for the customer demo</b><p class="muted small" style="margin-top:4px">Complete a booking in the Customer app and it appears here with the same vehicle, panels, damage and photos.</p><button class="btn navy sm" style="margin-top:10px" data-act="gotocust">Go to Customer app</button></div>`;
+  }
+  // a second, static sample so the inbox never looks empty
+  h+=`<div class="card req"><div class="req-h"><div><b style="font-size:17px">Vauxhall Corsa, 2017</b><div class="small muted">BW-47822 &middot; received 2 hours ago</div></div>${S.sample==='new'?'<span class="tag orange">New request</span>':`<span class="tag ${S.sample==='accepted'?'green':'red'}">${S.sample==='accepted'?'Accepted':'Declined'}</span>`}</div>
+    <div class="req-b"><div><dl class="kv"><dt>Area</dt><dd>W7 Hanwell</dd><dt>Requested slot</dt><dd>${fmtLong(dayDate(3))}, 10:00</dd></dl><div class="tbl"><table><thead><tr><th>Panel</th><th>Damage</th></tr></thead><tbody><tr><td><b>Front bumper</b></td><td>Scuff (Medium)</td></tr></tbody></table></div></div>
+    <div><div class="payout"><span class="small" style="font-weight:700">Agreed price paid to you</span><b>${money(Math.round(190*GARAGE_SHARE))}</b></div></div></div>
+    ${S.sample==='new'?`<div class="req-f"><button class="btn green" data-act="sacc">Accept job</button><button class="btn ghost" data-act="sphotos">Request more photos</button><button class="btn danger" data-act="sdec">Decline</button></div>`:''}</div>`;
+  return h;
+}
+function damageTextOf(b,id){return dmgLabel(id,b.damage[id])}
+function gCalendar(){
+  const b=S.booking, hours=[8,9,10,11,12,13,14,15,16];
+  const evSeed={'1-9':'Astra respray','2-10':'BMW door','4-8':'Picanto wing','5-13':'Qashqai tailgate','3-14':'Yaris mirror','6-9':'Audi quarter','2-14':'Corsa bumper'};
+  let cells='<div class="hd"></div>'+[...Array(7)].map((_,i)=>`<div class="hd">${dayDate(i+1).toLocaleDateString('en-GB',{weekday:'short',day:'numeric'})}</div>`).join('');
+  hours.forEach(hr=>{
+    cells+=`<div class="tm">${String(hr).padStart(2,'0')}:00</div>`;
+    for(let i=1;i<=7;i++){
+      let c=''; const k=i+'-'+hr;
+      if(evSeed[k]) c=`<div class="ev">${evSeed[k]}</div>`;
+      if(b&&b.status!=='declined'&&b.date===i&&parseInt(b.slot)===hr) c=`<div class="ev ${b.status==='accepted'?'live':'pend'}">${BRAND_CAR.model} ${b.status==='accepted'?'(confirmed)':'(pending)'}</div>`;
+      cells+=`<div>${c}</div>`;
+    }
+  });
+  return `<h1>Calendar</h1><p class="sub">Next 7 days. Pending requests show with a dashed outline.</p><div style="overflow-x:auto"><div class="cal">${cells}</div></div>`;
+}
+function gJobs(){
+  const b=S.booking, cols=['Booked','In repair','Ready','Completed'];
+  const jobs=S.seedJobs.map(j=>({...j}));
+  if(b&&b.status==='accepted') jobs.unshift({id:'live',veh:`${BRAND_CAR.make} ${BRAND_CAR.model}`,desc:b.panels.map(pname).slice(0,2).join(', ')+(b.panels.length>2?` +${b.panels.length-2}`:''),price:b.q.garage,col:Math.min(Math.max(b.stage-1,0),3),live:true,ref:b.ref});
+  return `<h1>Jobs</h1><p class="sub">Move each job along as the work progresses. The customer sees the status update.</p><div class="board">${cols.map((c,ci)=>{
+    const list=jobs.filter(j=>j.col===ci);
+    return `<div class="col"><h3><span>${c}</span><span>${list.length}</span></h3>${list.map(j=>`<div class="job ${j.live?'live':''}"><b>${j.veh}</b><span class="muted">${j.desc}</span><div style="display:flex;justify-content:space-between;margin-top:6px"><b style="display:inline">${money(j.price)}</b>${j.live?`<span class="tag orange">${j.ref}</span>`:''}</div>${ci<3?`<button class="btn ghost sm" data-act="gmove" data-id="${j.id}">Move to ${cols[ci+1]}</button>`:''}</div>`).join('')||'<p class="small muted">Nothing here</p>'}</div>`;}).join('')}</div>`;
+}
+function gEarnings(){
+  const b=S.booking, live=b&&b.status==='accepted'?b.q.garage:0, done=b&&b.stage>=4?b.q.garage:0;
+  const bars=[420,610,540,820,690,910,760].map((v,i)=>`<g><rect x="${20+i*52}" y="${130-v/8}" width="32" height="${v/8}" rx="6" fill="${i===6?'#FF6A1A':'#0F1B2D'}"/><text x="${36+i*52}" y="148" font-size="10" text-anchor="middle" fill="#5d6b80" font-family="Manrope">W${i+1}</text></g>`).join('');
+  const nextFri=dayDate(((5-new Date().getDay()+7)%7)||7);
+  return `<h1>Earnings</h1><p class="sub">Paid weekly by bank transfer every Friday.</p>
+  <div class="kpis"><div class="kpi"><small>Jobs this month</small><b>${14+(b&&b.status==='accepted'?1:0)}</b></div><div class="kpi"><small>Earned this month</small><b>${money(3284+done)}</b></div><div class="kpi"><small>Awaiting completion</small><b>${money(live-done+640)}</b></div><div class="kpi"><small>Next payout</small><b style="font-size:20px">${fmtDay(nextFri)}</b></div></div>
+  <div class="two"><div class="card"><h3 style="margin-bottom:10px">Weekly earnings</h3><svg viewBox="0 0 390 156" width="100%">${bars}</svg></div>
+  <div class="card"><h3 style="margin-bottom:6px">Payout schedule</h3><div class="tbl"><table><thead><tr><th>Date</th><th>Jobs</th><th>Amount</th><th>Status</th></tr></thead><tbody>
+  <tr><td>${fmtDay(nextFri)}</td><td>4</td><td><b>${money(912+done)}</b></td><td><span class="tag orange">Scheduled</span></td></tr>
+  <tr><td>${fmtDay(dayDate(((5-new Date().getDay()+7)%7||7)-7))}</td><td>5</td><td><b>${money(1104)}</b></td><td><span class="tag green">Paid</span></td></tr>
+  <tr><td>${fmtDay(dayDate(((5-new Date().getDay()+7)%7||7)-14))}</td><td>3</td><td><b>${money(768)}</b></td><td><span class="tag green">Paid</span></td></tr></tbody></table></div></div></div>
+  <div class="banner">&#128274; Customer contact goes through the platform. Payouts are made by ${BRAND}, not by the customer.</div>`;
+}
+function gProfile(){
+  const g=garage((S.booking&&S.booking.garageId)||'g1');
+  return `<h1>Profile</h1><p class="sub">What customers see when they choose you.</p>
+  <div class="two"><div class="card"><dl class="kv"><dt>Garage</dt><dd>${g.name}</dd><dt>Area</dt><dd>${g.area}</dd><dt>Rating</dt><dd>&#9733; ${g.rating} (${g.reviews})</dd><dt>Mobile repair</dt><dd>${g.mobile?'Yes':'No'}</dd><dt>Capacity</dt><dd>6 jobs per week</dd><dt>Status</dt><dd><span class="tag green">Vetted partner</span></dd></dl></div>
+  <div class="card"><h3 style="margin-bottom:8px">Services</h3><div class="chipset"><span class="tag">Dents and scratches</span><span class="tag">Bumper repair</span><span class="tag">Respray</span><span class="tag">Alloy refurb</span><span class="tag">Mirror and trim</span></div><p class="small muted" style="margin-top:12px">Insurance and trade checks verified. Next review in 11 months.</p></div></div>`;
+}
+
+/* =====================================================================
+   OWNER DASHBOARD
+   ===================================================================== */
+function seeded(n){ let x=n; return ()=>{ x=(x*9301+49297)%233280; return x/233280; }; }
+function renderOwner(){
+  const b=S.booking, live=b?1:0, r=seeded(7);
+  const series=[...Array(30)].map((_,i)=>Math.round(9+i*.28+r()*7+(i%7>4?3:0)));
+  const W=640,H=200,mx=Math.max(...series)+3;
+  const pts=series.map((v,i)=>[30+i*(W-50)/29,H-24-(v/mx)*(H-44)]);
+  const path=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  const area=path+` L${pts[29][0]} ${H-24} L${pts[0][0]} ${H-24}Z`;
+  const grid=[0,.25,.5,.75,1].map(f=>{const y=H-24-f*(H-44);return `<line x1="30" x2="${W-20}" y1="${y}" y2="${y}" stroke="#E4E8EE"/><text x="24" y="${y+3}" font-size="9" text-anchor="end" fill="#9AA5B5" font-family="Manrope">${Math.round(mx*f)}</text>`}).join('');
+  const dots=pts.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#FF6A1A"><title>${series[i]} bookings</title></circle>`).join('');
+  const xl=[0,7,14,21,29].map(i=>`<text x="${pts[i][0]}" y="${H-8}" font-size="9" text-anchor="middle" fill="#9AA5B5" font-family="Manrope">${dayDate(i-29).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</text>`).join('');
+  const bookingsN=212+live, dep=bookingsN*38.4+(b?b.q.deposit:0), avg=(b?(b.q.total+289*212)/(212+1):289);
+  const kpis=[['Site visits (30d)','18,420','+12%',1],['Quotes started','3,106','+8%',1],['Bookings',bookingsN,'+15%',1],['Deposits taken',money(dep),'+15%',1],['Platform revenue',money(bookingsN*289*(1-GARAGE_SHARE)),'+11%',1],['Average job value',money(avg),'+3%',1],['Conversion rate',(bookingsN/3106*100).toFixed(1)+'%','-0.2%',0]];
+  const rows=[]; if(b) rows.push([b.ref,'Sam C.',garage(b.garageId).name,b.panels.length+' panel'+(b.panels.length===1?'':'s')+'<div class="small muted">'+b.panels.map(id=>pname(id)+': '+esc(damageTextOf(b,id))).join('<br>')+'</div>',money(b.q.total),b.status==='declined'?'Declined':TL[Math.min(b.stage,3)][0],'Just now']);
+  rows.push(['BW-47822','Priya S.','Hanwell Collision Centre','1 panel',money(190),'Awaiting garage','2h ago'],['BW-47790','Tom H.','Ealing Auto Body','3 panels',money(640),'In repair','Yesterday'],['BW-47761','Aisha K.','Brentford Bodyworks','2 panels',money(405),'Ready for collection','Yesterday'],['BW-47702','Liam O.','Acton Panel and Paint','1 panel',money(220),'Completed','2 days ago'],['BW-47688','Maria G.','Ealing Auto Body','4 panels',money(1120),'Completed','3 days ago']);
+  const stCls=s=>/Complete|Ready/.test(s)?'green':/Declin/.test(s)?'red':/repair|confirmed/i.test(s)?'orange':'amber';
+  const garages=[['Ealing Auto Body','W5',48,4.9,0],['Acton Panel and Paint','W3',39,4.8,1],['Hanwell Collision Centre','W7',27,4.7,1],['Brentford Bodyworks','TW8',19,4.6,2],['Southall Smart Repairs','UB1',33,4.2,3],['Greenford Body Shop','UB6',12,3.9,3]];
+  const tickets=[['T-1042','Colour mismatch on door','Southall Smart Repairs',4.5,'High'],['T-1041','Booking time changed late','Greenford Body Shop',15,'Medium'],['T-1040','Refund query on deposit','Brentford Bodyworks',21.5,'Low'],['T-1038','Paint finish not as agreed','Southall Smart Repairs',27,'High']];
+  const now=Date.now();
+  $('#v-owner').innerHTML=`<div class="omain"><h1>Owner dashboard</h1><p class="sub">${BRAND} performance, last 30 days. Figures are sample data.</p>
+  <div class="kpis">${kpis.map(k=>`<div class="kpi"><small>${k[0]}</small><b>${k[1]}</b><span class="d ${k[3]?'up':'dn'}">${k[2]}</span></div>`).join('')}</div>
+  <div class="three"><div class="card chart"><h3 style="margin-bottom:8px">Bookings per day</h3><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Line chart of bookings per day">${grid}<path d="${area}" fill="rgba(255,106,26,.12)"/><path d="${path}" fill="none" stroke="#FF6A1A" stroke-width="2.5" stroke-linejoin="round"/>${dots}${xl}</svg></div>
+  <div class="card"><h3 style="margin-bottom:10px">Funnel</h3>${[['Visits',18420,100],['Quotes started',3106,60],['Quotes priced',1480,38],['Bookings',bookingsN,18]].map(f=>`<div style="margin-bottom:12px"><div class="small" style="display:flex;justify-content:space-between;font-weight:700"><span>${f[0]}</span><span>${f[1].toLocaleString('en-GB')}</span></div><div style="height:8px;background:var(--grey);border-radius:6px;margin-top:4px"><div style="height:8px;width:${f[2]}%;background:${f[0]==='Bookings'?'#FF6A1A':'#0F1B2D'};border-radius:6px"></div></div></div>`).join('')}</div></div>
+  <h2>Recent bookings</h2><div class="card"><div class="tbl"><table><thead><tr><th>Ref</th><th>Customer</th><th>Garage</th><th>Scope</th><th>Value</th><th>Status</th><th>When</th></tr></thead><tbody>${rows.map(x=>`<tr><td><b>${x[0]}</b></td><td>${x[1]}</td><td>${x[2]}</td><td>${x[3]}</td><td>${x[4]}</td><td><span class="tag ${stCls(x[5])}">${x[5]}</span></td><td class="muted">${x[6]}</td></tr>`).join('')}</tbody></table></div></div>
+  <h2>Garages</h2><div class="card"><div class="tbl"><table><thead><tr><th>Garage</th><th>Area</th><th>Jobs (30d)</th><th>Rating</th><th>Complaints</th><th>Flag</th></tr></thead><tbody>${garages.map(g=>`<tr><td><b>${g[0]}</b></td><td>${g[1]}</td><td>${g[2]}</td><td>&#9733; ${g[3]}</td><td>${g[4]}</td><td>${g[4]>=3?'<span class="tag red">3 strikes, review</span>':g[4]===2?'<span class="tag amber">Warning</span>':'<span class="tag green">Good standing</span>'}</td></tr>`).join('')}</tbody></table></div></div>
+  <h2>Complaints and tickets</h2><div class="card"><div class="tbl"><table><thead><tr><th>Ticket</th><th>Issue</th><th>Garage</th><th>Priority</th><th>SLA (24h)</th></tr></thead><tbody>${tickets.map(t=>{const dl=now+(24-t[3])*3600e3;return `<tr><td><b>${t[0]}</b></td><td>${t[1]}</td><td>${t[2]}</td><td><span class="tag ${t[4]==='High'?'red':t[4]==='Medium'?'amber':''}">${t[4]}</span></td><td><span class="sla" data-dl="${dl}"></span></td></tr>`}).join('')}</tbody></table></div></div>
+  <h2>Price table editor</h2><p class="muted small" style="margin:-6px 0 12px">Edit a customer price and the customer app updates. Garage price follows the garage share.</p>
+  <div class="card"><div style="display:flex;gap:12px;align-items:center;margin-bottom:12px;flex-wrap:wrap" class="pgrid"><b>Garage share of customer price</b><input id="gshare" type="number" min="50" max="95" value="${Math.round(GARAGE_SHARE*100)}" style="width:76px"> <span class="muted small">% (platform margin is the rest)</span></div>
+  <div class="tbl pgrid"><table><thead><tr><th>Panel group</th><th>Light</th><th>Medium</th><th>Heavy</th><th>Replace from</th></tr></thead><tbody>${Object.keys(CATS).map(c=>`<tr><td><b>${CATS[c]}</b></td>${['light','medium','heavy','replace'].map(k=>`<td><input type="number" min="0" data-pc="${c}" data-pk="${k}" value="${PRICE[c][k]}"><small data-pg="${c}-${k}">${priceSub(PRICE[c][k])}</small></td>`).join('')}</tr>`).join('')}</tbody></table></div></div></div>`;
+  slaTick();
+}
+function priceSub(v){const g=Math.round(v*GARAGE_SHARE);return `Garage ${money(g)} &middot; Margin ${money(v-g)} (${Math.round((1-GARAGE_SHARE)*100)}%)`}
+function slaTick(){
+  $$('.sla').forEach(el=>{
+    const ms=+el.dataset.dl-Date.now(), neg=ms<0, a=Math.abs(ms), h=Math.floor(a/3600e3), m=Math.floor(a%3600e3/60e3), s=Math.floor(a%60e3/1e3);
+    el.textContent=(neg?'Overdue ':'')+`${h}h ${String(m).padStart(2,'0')}m ${String(s).padStart(2,'0')}s`;
+    el.className='sla'+(neg?' bad':ms<4*3600e3?' warn':'');
+  });
+}
+setInterval(()=>{ if(S&&S.view==='owner') slaTick(); },1000);
+
+/* =====================================================================
+   EVENTS (delegated)
+   ===================================================================== */
+document.addEventListener('click',e=>{
+  const seg=e.target.closest('#seg button'); if(seg){ setView(seg.dataset.view); return; }
+  if(e.target.closest('#restart')){ e.preventDefault(); S=freshState(); setView('customer'); toast('Demo restarted'); return; }
+  const el=e.target.closest('[data-act]'); if(!el) return;
+  const a=el.dataset.act; if(el.tagName==='A') e.preventDefault();
+  switch(a){
+    case 'find': S.plate=($('#plate').value||'AB19 CDE').toUpperCase(); S.car=null; S.looking=true; go(2); break;
+    case 'next': nextStep(); break;
+    case 'back': if(S.step===2){S.car=null;S.looking=false;} go(Math.max(1,S.step-1)); break;
+    case 'tab': S.tab=el.dataset.t; if(el.dataset.t==='book'&&el.dataset.conf&&S.booking) S.step=9; renderCustomer(); break;
+    case 'ptoggle': togglePanel(el.dataset.id); break;
+    case 'dtype':{ const d=S.damage[el.dataset.p], t=el.dataset.t, i=d.types.indexOf(t); i>=0?d.types.splice(i,1):d.types.push(t); el.classList.toggle('on'); break; }
+    case 'samplephoto': S.photos.push(SAMPLE_SVG(S.photos.length+1)); $('#thumbs').innerHTML=thumbsHtml(); break;
+    case 'pcsearch': toast('Showing garages near '+($('#pcode').value||'W5').toUpperCase()); break;
+    case 'gpick': S.garageId=el.dataset.id; S.date=null; S.slot=garage(S.garageId).time; $$('.gcard').forEach(c=>c.classList.toggle('on',c.dataset.id===S.garageId)); $('#map').innerHTML=mapSvg(); {const n=$('#gnext'); n.disabled=false; n.textContent='Book with '+garage(S.garageId).name;} break;
+    case 'dday': S.date=+el.dataset.o; S.slot=null; renderCustomer(true); break;
+    case 'dslot': S.slot=el.dataset.t; $$('.slot').forEach(s=>s.classList.toggle('on',s.dataset.t===S.slot)); break;
+    case 'pay': doPay(); break;
+    case 'newquote': { const keep=S.booking, th=S.threads, cust=S.cust, sd=S.seedJobs; S=freshState(); S.cust=cust; S.booking=keep; S.threads=th; S.thread='live'; S.seedJobs=sd; renderCustomer(); break; }
+    case 'invoice': showInvoice(); break;
+    case 'thread': S.thread=el.dataset.k; renderCustomer(true); break;
+    case 'send': sendMsg(); break;
+    case 'gsec': S.gSection=el.dataset.s; renderGarage(); break;
+    case 'gotocust': setView('customer'); break;
+    case 'gaccept': S.booking.status='accepted'; S.booking.stage=1; S.threads.live.push({f:'g',t:'Photos checked. Your price is confirmed and we have you booked in. See you then.',w:'Just now'}); toast('Job accepted. Customer notified.'); renderGarage(); break;
+    case 'gdecline': S.booking.status='declined'; S.threads.live.push({f:'g',t:'Sorry, we cannot take this booking. Your deposit will be refunded and you can pick another garage.',w:'Just now'}); toast('Declined. Customer notified.'); renderGarage(); break;
+    case 'gphotos': S.booking.photosRequested=true; S.threads.live.push({f:'g',t:`Could you add a closer photo of the ${pname(S.booking.panels[0]).toLowerCase()}? It helps us confirm the price.`,w:'Just now'}); toast('Request sent through the platform'); renderGarage(); break;
+    case 'gmove': {
+      if(el.dataset.id==='live'){ S.booking.stage=Math.min(4,S.booking.stage+1); }
+      else { const j=S.seedJobs.find(x=>x.id===el.dataset.id); if(j) j.col=Math.min(3,j.col+1); }
+      renderGarage(); break; }
+    case 'sacc': S.sample='accepted'; toast('Job accepted'); renderGarage(); break;
+    case 'sdec': S.sample='declined'; toast('Declined'); renderGarage(); break;
+    case 'sphotos': toast('Request sent through the platform'); break;
+  }
+});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.range){ const d=S.damage[t.dataset.range]; d.sev=+t.value; const l=$(`[data-sevl="${t.dataset.range}"]`); if(l) l.textContent=SEVN[d.sev]; }
+  if(t.dataset.cust){ S.cust[t.dataset.cust]=t.value; }
+  if(t.id==='plate'){ const p=t.selectionStart; t.value=t.value.toUpperCase(); S.plate=t.value; }
+  if(t.id==='cc'){ t.value=t.value.replace(/\D/g,'').slice(0,16).replace(/(.{4})/g,'$1 ').trim(); }
+  if(t.id==='gshare'){ const v=Math.min(95,Math.max(50,+t.value||78)); GARAGE_SHARE=v/100; $$('[data-pc]').forEach(i=>{ const s=$(`[data-pg="${i.dataset.pc}-${i.dataset.pk}"]`); if(s) s.innerHTML=priceSub(+i.value); }); }
+  if(t.dataset.pc){ const v=Math.max(0,+t.value||0); PRICE[t.dataset.pc][t.dataset.pk]=v; $(`[data-pg="${t.dataset.pc}-${t.dataset.pk}"]`).innerHTML=priceSub(v); }
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.dataset.moulding){ S.damage[t.dataset.moulding].moulding=t.checked; }
+  if(t.hasAttribute&&t.hasAttribute('data-custacc')) S.cust.account=t.checked;
+  if(t.id==='photo-in'){ [...t.files].forEach(f=>S.photos.push(URL.createObjectURL(f))); $('#thumbs').innerHTML=thumbsHtml(); }
+  if(t.id==='video-in' && t.files[0]){ S.video=t.files[0].name; $('#vid-l').textContent='Video added: '+S.video; }
+});
+document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.id==='msg-in') sendMsg(); });
+function sendMsg(){
+  const i=$('#msg-in'); if(!i||!i.value.trim()) return;
+  const th=S.threads[S.thread]; th.push({f:'m',t:i.value.trim(),w:'Just now'});
+  if(S.thread==='live') setTimeout(()=>{ S.threads.live.push({f:'g',t:'Thanks, we have your message and will reply here shortly.',w:'Just now'}); if(S.tab==='account'&&S.thread==='live') renderCustomer(true); },1200);
+  renderCustomer(true);
+  const b=$('#app-body'); b.scrollTop=b.scrollHeight;
+}
+
+/* ---------- Boot ---------- */
+S=freshState();
+document.title=BRAND+' | Design demo';
+$$('[data-brand]').forEach(n=>n.textContent=BRAND);
+renderCustomer();
+window.__bw={car:Car3D,S:()=>S,go:n=>{S.tab='book';go(n)},setView,togglePanel,quote};
+</script>
+</body>
+</html>
