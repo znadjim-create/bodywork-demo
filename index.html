@@ -310,8 +310,14 @@ tr:last-child td{border:0}
    Design demo. No backend. All data is fake and held in memory.
    ===================================================================== */
 const BRAND = 'Bodywork';            // rename the product here only
-const DEPOSIT_RATE = 0.10;           // customer pays 10% deposit
-let GARAGE_SHARE = 0.78;             // portion of customer price paid to the garage (editable in Owner view)
+// Client decision 20 Dec: one fixed customer price, the same at every garage (about £250 customer, £150 garage).
+// The deposit is the platform fee: held on the card at booking, charged only when the garage confirms.
+let GARAGE_SHARE = 0.60;             // portion of customer price paid to the garage (editable in Owner view)
+const depositRate = () => 1-GARAGE_SHARE;
+// Car groups A to F (rental-car style). Uplifts are placeholders until the client fills in the round 2 price grid.
+const CAR_GROUPS = {A:{n:'Small',m:1},B:{n:'Family hatch',m:1.1},C:{n:'Saloon or estate',m:1.2},D:{n:'SUV',m:1.3},E:{n:'Van or people carrier',m:1.4},F:{n:'Premium SUV',m:1.6}};
+const FIXED_REPLACE = ['wing','bonnet','bump'];   // replacement has a fixed price only for these
+const CONFIRM_HOURS = 2;             // garage confirms a request within 2 working hours
 
 /* ---------- Static data ---------- */
 const PANELS = {
@@ -352,13 +358,14 @@ const DAMAGE_TYPES = ['Scratch','Dent','Scuff','Crack','Paint chip','Rust','Need
 const SEV = ['light','medium','heavy'];
 const SEVN = ['Light','Medium','Heavy'];
 const GARAGES = [
-  {id:'g1',name:'Ealing Auto Body',rating:4.9,reviews:312,dist:0.8,mobile:false,day:1,time:'09:00',area:'Ealing W5',x:150,y:96},
-  {id:'g2',name:'Acton Panel and Paint',rating:4.8,reviews:208,dist:1.4,mobile:true,day:1,time:'11:30',area:'Acton W3',x:238,y:62},
-  {id:'g3',name:'Hanwell Collision Centre',rating:4.7,reviews:154,dist:2.1,mobile:false,day:2,time:'08:30',area:'Hanwell W7',x:78,y:140},
-  {id:'g4',name:'Brentford Bodyworks',rating:4.6,reviews:97,dist:2.9,mobile:true,day:2,time:'14:30',area:'Brentford TW8',x:226,y:150}
+  {id:'g1',name:'Ealing Auto Body',rating:4.9,reviews:312,dist:0.8,days:'1 day',day:1,time:'10:00',area:'Ealing W5',x:150,y:96},
+  {id:'g2',name:'Acton Panel and Paint',rating:4.8,reviews:208,dist:1.4,days:'1 to 2 days',day:1,time:'11:30',area:'Acton W3',x:238,y:62},
+  {id:'g3',name:'Hanwell Collision Centre',rating:4.7,reviews:154,dist:2.1,days:'2 days',day:2,time:'08:30',area:'Hanwell W7',x:78,y:140},
+  {id:'g4',name:'Brentford Bodyworks',rating:4.6,reviews:97,dist:2.9,days:'1 to 2 days',day:2,time:'14:30',area:'Brentford TW8',x:226,y:150}
 ];
 const SLOTS = ['08:30','10:00','11:30','13:00','14:30','16:00'];
-const BRAND_CAR = {make:'Ford',model:'Fiesta',year:2019,body:'5-door hatchback',colour:'Frozen White',fuel:'Petrol 1.0 EcoBoost',mot:'Valid to Mar 2027'};
+const BRAND_CAR = {make:'Ford',model:'Fiesta',year:2019,body:'5-door hatchback',colour:'Frozen White',fuel:'Petrol 1.0 EcoBoost',mot:'Valid to Mar 2027',group:'B'};
+const groupText = g => `Group ${g}, ${CAR_GROUPS[g].n.toLowerCase()}`;
 
 /* ---------- State ---------- */
 let S;
@@ -366,7 +373,8 @@ function freshState(){
   return {
     view:'customer', step:1, tab:'book', plate:'AB19 CDE', car:null, looking:false,
     panels:[], damage:{}, photos:[], video:null,
-    garageId:null, date:null, slot:null,
+    garageId:null, date:null, slot:null, picks:[],
+    paintPhoto:null, ackColour:false, ackPhotos:false,
     cust:{name:'Sam Carter',phone:'07700 900123',email:'sam.carter@example.com',account:true},
     booking:null, paying:false,
     threads:{
@@ -400,23 +408,35 @@ function garage(id){return GARAGES.find(g=>g.id===id)}
 function modal(html){const o=document.createElement('div');o.className='overlay';o.innerHTML='<div class="modal">'+html+'</div>';o.addEventListener('click',e=>{if(e.target===o||e.target.closest('[data-close]'))o.remove()});document.body.appendChild(o)}
 
 /* ---------- Pricing ---------- */
+// Why a panel cannot get a fixed price (client decision): doors, replacing anything but a wing, bonnet or bumper,
+// and heavy damage that the photo check (AI later) flags as possibly structural or a write-off.
+function inspectReason(id,d){
+  const cat=PANELS[id].c;
+  if(cat==='door') return 'Doors are priced after inspection';
+  if(d.types.includes('Needs replacing') && !FIXED_REPLACE.includes(cat)) return 'Replacement priced after inspection';
+  if(d.sev===2) return 'Flagged as heavy damage: price confirmed after inspection';
+  return '';
+}
+const round5 = n => Math.round(n/5)*5;
 function quote(){
-  const items=[]; let total=0;
+  const items=[]; let total=0, inspect=false;
+  const m=CAR_GROUPS[BRAND_CAR.group].m;
   S.panels.forEach(id=>{
     const d=S.damage[id], cat=PANELS[id].c, p=PRICE[cat], lines=[]; let sub=0;
     const replace=d.types.includes('Needs replacing');
-    if(replace){ lines.push({l:'Replacement, from',a:p.replace}); sub=p.replace; }
+    if(replace){ lines.push({l:'Replacement',a:round5(p.replace*m)}); sub=round5(p.replace*m); }
     else{
-      const base=p[SEV[d.sev]];
+      const base=round5(p[SEV[d.sev]]*m);
       const label = cat==='wheel' ? 'Wheel refurb ('+d.types.join(', ').toLowerCase()+')' : d.types.join(' + ')+' repair, '+SEVN[d.sev].toLowerCase();
       lines.push({l:label,a:base}); sub=base;
-      d.types.forEach(t=>{ if(ADDON[t]){ lines.push({l:t+' work',a:ADDON[t],sub:true}); sub+=ADDON[t]; } });
+      d.types.forEach(t=>{ if(ADDON[t]){ lines.push({l:t+' work',a:round5(ADDON[t]*m),sub:true}); sub+=round5(ADDON[t]*m); } });
     }
     if(d.moulding){ lines.push({l:'Trim or moulding',a:MOULDING,sub:true}); sub+=MOULDING; }
-    items.push({id,lines,sub}); total+=sub;
+    const why=inspectReason(id,d); if(why) inspect=true;
+    items.push({id,lines,sub,inspect:why}); total+=sub;
   });
-  const deposit=Math.round(total*DEPOSIT_RATE*100)/100;
-  return {items,total,deposit,balance:total-deposit,garage:Math.round(total*GARAGE_SHARE)};
+  const deposit=Math.round(total*depositRate());
+  return {items,total,inspect,deposit,balance:total-deposit,garage:total-deposit};
 }
 function damageText(id){return dmgLabel(id,S.damage[id])}
 function ensureDamage(id){ if(!S.damage[id]) S.damage[id]={types:[typesFor(id)[0]],sev:0,moulding:false}; }
@@ -438,7 +458,7 @@ function setView(v){
 /* =====================================================================
    CUSTOMER APP
    ===================================================================== */
-const STEP_LABELS = ['Your car','Car found','Pick panels','Damage details','Your price','Choose garage','Book a slot','Pay deposit'];
+const STEP_LABELS = ['Your car','Car found','Pick panels','Damage details','Your price','Choose garage','Choose times','Card hold'];
 
 function renderCustomer(keepScroll){
   const body=$('#app-body'), top=body.scrollTop;
@@ -478,9 +498,9 @@ function vHome(){return `<div class="screen">
     <button class="btn primary block" data-act="find">Find my car</button>
   </div>
   <div class="trust">
-    <div><b>&#163;</b>Fixed prices, shown before you book</div>
-    <div><b>&#10003;</b>Local garages, vetted and rated</div>
-    <div><b>10%</b>Pay a 10% deposit only, the rest at the garage</div>
+    <div><b>&#163;</b>One fixed price, the same at every garage</div>
+    <div><b>&#10003;</b>Local garages, vetted and rated, 12-month guarantee</div>
+    <div><b>&#128179;</b>Card held, charged only when the garage confirms</div>
   </div>
   <div class="how"><div><span>1</span>Pick panels</div><div><span>2</span>See price</div><div><span>3</span>Book in</div></div>
   <p class="note" style="justify-content:center;margin-top:16px">Demo with sample data. No payment is taken.</p>
@@ -494,7 +514,7 @@ function vFound(){
     <div class="card carinfo">
       <div style="display:flex;justify-content:space-between;align-items:center"><div class="plate sm"><div class="gb">UK</div><div class="t">${esc(S.plate.toUpperCase())}</div></div><span class="tag green">&#10003; Match found</span></div>
       <h2>${c.make} ${c.model}</h2>
-      <div class="chipset"><span class="tag">${c.year}</span><span class="tag">${c.body}</span><span class="tag">${c.colour}</span><span class="tag">${c.fuel}</span></div>
+      <div class="chipset"><span class="tag">${c.year}</span><span class="tag">${c.body}</span><span class="tag">${c.colour}</span><span class="tag">${c.fuel}</span><span class="tag orange">${groupText(c.group)}</span></div>
     </div>
     <div class="car-host" id="car-host"></div>
     <p class="note">This is your car. Not right? <a href="#" data-act="back" style="color:var(--orange);font-weight:700">Change registration</a></p>
@@ -542,11 +562,18 @@ function vDamage(){
     <h2 style="font-size:20px">Tell us what happened</h2>
     <p class="muted small" style="margin:4px 0 12px">Choose all that apply for each panel.</p>
     ${cards}
-    <h3 style="font-size:15px;margin:18px 0 8px">Add photos</h3>
-    <label class="drop"><input type="file" id="photo-in" accept="image/*" multiple hidden>Tap to add photos<br><span class="small">Clear shots from 1 to 2 metres help the garage confirm your price</span></label>
+    <h3 style="font-size:15px;margin:18px 0 8px">Photos of the damage <span class="tag red">Required</span></h3>
+    <label class="drop"><input type="file" id="photo-in" accept="image/*" multiple hidden>Tap to add photos<br><span class="small">One from 2 metres, one close-up of each damaged panel. Your price is fixed for the damage shown.</span></label>
     <div class="thumbs" id="thumbs">${thumbsHtml()}</div>
     <p class="small" style="margin-top:6px"><a href="#" data-act="samplephoto" style="color:var(--orange);font-weight:700">Add a sample photo</a> <span class="muted">(demo)</span></p>
+    <h3 style="font-size:15px;margin:18px 0 8px">Paint code sticker <span class="tag red">Required</span></h3>
+    <label class="drop" style="padding:12px"><input type="file" id="paint-in" accept="image/*" hidden><span id="paint-l">${S.paintPhoto?'&#10003; Paint code photo added':'Photo of the paint code sticker'}</span><br><span class="small">Usually inside the driver door frame or under the bonnet. It lets the garage mix the right colour.</span></label>
+    <p class="small" style="margin-top:6px"><a href="#" data-act="samplepaint" style="color:var(--orange);font-weight:700">Add a sample sticker photo</a> <span class="muted">(demo)</span></p>
     <label class="drop" style="margin-top:10px;padding:12px"><input type="file" id="video-in" accept="video/*" hidden><span id="vid-l">${S.video?'Video added: '+esc(S.video):'Optional: add a short video'}</span></label>
+    <div class="card" style="margin-top:12px">
+      <label class="check" style="margin-top:0"><input type="checkbox" data-ack="ackColour" ${S.ackColour?'checked':''}> I understand that when only one panel is painted, the new paint can look slightly different from the panels next to it, especially on older or faded paint.</label>
+      <label class="check"><input type="checkbox" data-ack="ackPhotos" ${S.ackPhotos?'checked':''}> My photos show all the damage. If the garage finds more, it sends a new price through the app and I can accept it or cancel.</label>
+    </div>
     <div class="cta" style="margin:10px -16px 0"><button class="btn primary block" data-act="next">See my price</button></div>
   </div>`;
 }
@@ -559,17 +586,19 @@ function vPrice(){
   const v=BRAND_CAR;
   return `<div class="screen">
     <h2 style="font-size:20px">Your instant price</h2>
-    <p class="muted small" style="margin:4px 0 12px">${v.make} ${v.model} &middot; ${esc(S.plate.toUpperCase())}</p>
+    <p class="muted small" style="margin:4px 0 12px">${v.make} ${v.model} &middot; ${esc(S.plate.toUpperCase())} &middot; ${groupText(v.group)}</p>
     ${q.items.map(it=>`<div class="card" style="margin-bottom:10px">
-      <div class="line" style="border:0;padding:0 0 4px"><b>${pname(it.id)}</b><b>${money(it.sub)}</b></div>
+      <div class="line" style="border:0;padding:0 0 4px"><b>${pname(it.id)}</b><b>${it.inspect?'from ':''}${money(it.sub)}</b></div>
       ${it.lines.map(l=>`<div class="line sub"><span>${l.l}</span><span>${l.sub?'+':''}${money(l.a)}</span></div>`).join('')}
+      ${it.inspect?`<div style="margin-top:6px"><span class="tag amber">&#9888; ${it.inspect}</span></div>`:'<div style="margin-top:6px"><span class="tag green">Fixed price</span></div>'}
     </div>`).join('')}
     <div class="total">
-      <div class="r"><span>Total price</span><span class="big">${money(q.total)}</span></div>
-      <div class="r small" style="color:#c3cee0"><span>All in, including VAT</span><span></span></div>
-      <div class="dep"><div class="r"><span>Deposit today (10%)</span><b>${money(q.deposit)}</b></div><div class="r small" style="color:#c3cee0"><span>Balance paid at the garage</span><span>${money(q.balance)}</span></div></div>
+      <div class="r"><span>${q.inspect?'Estimated price':'Fixed price'}</span><span class="big">${money(q.total)}</span></div>
+      <div class="r small" style="color:#c3cee0"><span>All in, including VAT. Same price at every garage.</span><span></span></div>
+      <div class="dep"><div class="r"><span>Booking deposit, held on your card</span><b>${money(q.deposit)}</b></div><div class="r small" style="color:#c3cee0"><span>Charged only when the garage confirms. Balance at the garage</span><span>${money(q.balance)}</span></div></div>
     </div>
-    <p class="note"><span>&#9432;</span><span>Estimated price, confirmed by the garage after photos. If the garage changes the price you can accept it or cancel and get your deposit back.</span></p>
+    ${q.inspect?`<p class="note"><span>&#9888;</span><span>Some items need the garage to see the car. It confirms the final price after inspection, and if you do not accept it your card hold is released in full.</span></p>`:''}
+    <p class="note"><span>&#9432;</span><span>The price is fixed for the damage in your photos. If the garage finds more, it sends a new price through the app. Up to 10% more is included in your booking; above that you can cancel and nothing is charged.</span></p>
     <div class="cta" style="margin:10px -16px 0"><div class="sum"><b>${money(q.total)}</b>total</div><button class="btn primary" data-act="next">Choose a garage</button></div>
   </div>`;
 }
@@ -592,11 +621,12 @@ function slotText(g){ const d=dayDate(g.day); return `${g.day===1?'Tomorrow':fmt
 function vGarage(){
   return `<div class="screen">
     <h2 style="font-size:20px">Garages near you</h2>
+    <p class="muted small" style="margin-top:4px">Your price is ${money(quote().total)} at every garage below. Choose on distance, date and reviews.</p>
     <div class="pc" style="margin-top:10px"><input id="pcode" value="W5" aria-label="Postcode" maxlength="8"><button class="btn navy sm" data-act="pcsearch">Update</button></div>
     <div class="map" id="map">${mapSvg()}</div>
     ${GARAGES.map((g,i)=>`<button class="card gcard ${S.garageId===g.id?'on':''}" data-act="gpick" data-id="${g.id}">
       <div class="row"><div><h3>${i+1}. ${g.name}</h3><div class="small muted" style="margin-top:2px">${g.area} &middot; ${g.dist} miles</div></div><div class="stars">&#9733; ${g.rating}<div class="small muted" style="font-weight:600">${g.reviews} reviews</div></div></div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><span class="tag green">Next slot: ${slotText(g)}</span>${g.mobile?'<span class="tag orange">Mobile repair available</span>':''}<span class="tag">Vetted partner</span></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><span class="tag green">Next free date: ${slotText(g)}</span><span class="tag">${g.days} in the shop</span><span class="tag">12-month guarantee</span><span class="tag">Vetted by ${BRAND}</span></div>
     </button>`).join('')}
     <div class="cta" style="margin:10px -16px 0"><button class="btn primary block" data-act="next" ${S.garageId?'':'disabled'} id="gnext">${S.garageId?'Book with '+garage(S.garageId).name:'Pick a garage'}</button></div>
   </div>`;
@@ -607,20 +637,25 @@ function vBook(){
   const g=garage(S.garageId||'g1');
   if(S.date===null){ S.date=g.day; }
   const days=[...Array(7)].map((_,i)=>i+1);
+  const picked=(o,t)=>S.picks.findIndex(p=>p.date===o&&p.slot===t);
   return `<div class="screen">
-    <h2 style="font-size:20px">Pick a time</h2>
-    <p class="muted small" style="margin:4px 0 12px">${g.name}${g.mobile?' &middot; mobile repair available':''}</p>
-    <div class="days">${days.map(o=>{const d=dayDate(o);return `<button class="day ${S.date===o?'on':''}" data-act="dday" data-o="${o}"><small>${d.toLocaleDateString('en-GB',{weekday:'short'})}</small><span>${d.getDate()}</span></button>`}).join('')}</div>
-    <div class="slots">${SLOTS.map((t,i)=>{const off=(S.date*7+i*3)%4===0&&!(S.date===g.day&&t===g.time);return `<button class="slot ${S.slot===t&&!off?'on':''}" data-act="dslot" data-t="${t}" ${off?'disabled':''}>${t}</button>`}).join('')}</div>
-    <h3 style="font-size:15px;margin:6px 0 10px">Your details</h3>
+    <h2 style="font-size:20px">Choose 2 or 3 times</h2>
+    <p class="muted small" style="margin:4px 0 12px">${g.name} &middot; ${g.days} in the shop. The garage confirms one of your times within ${CONFIRM_HOURS} working hours.</p>
+    <div class="days">${days.map(o=>{const d=dayDate(o);const n=S.picks.filter(p=>p.date===o).length;return `<button class="day ${S.date===o?'on':''}" data-act="dday" data-o="${o}"><small>${d.toLocaleDateString('en-GB',{weekday:'short'})}</small><span>${d.getDate()}</span>${n?'<small style="color:var(--orange)">&#9679;</small>':''}</button>`}).join('')}</div>
+    <div class="slots">${SLOTS.map((t,i)=>{const off=(S.date*7+i*3)%4===0&&!(S.date===g.day&&t===g.time);const k=picked(S.date,t);return `<button class="slot ${k>=0&&!off?'on':''}" data-act="dslot" data-t="${t}" ${off?'disabled':''}>${k>=0?(k+1)+'. ':''}${t}</button>`}).join('')}</div>
+    <div class="card" style="margin-bottom:14px"><b class="small">Your preferred times (${S.picks.length} of 3)</b>
+      ${S.picks.length?S.picks.map((p,i)=>`<div class="line"><span>${i+1}. ${fmtDay(dayDate(p.date))}, ${p.slot}</span><a href="#" data-act="unpick" data-i="${i}" style="color:var(--orange);font-weight:700">Remove</a></div>`).join(''):'<p class="small muted" style="margin-top:4px">Tap a day, then a time. Pick at least 2 so the garage can fit you in fast.</p>'}
+    </div>
+    <h3 style="font-size:15px;margin:6px 0 10px">Your account</h3>
     <div class="card">
       <div class="fld"><label>Full name</label><input data-cust="name" value="${esc(S.cust.name)}" autocomplete="off"></div>
       <div class="fld"><label>Mobile number</label><input data-cust="phone" value="${esc(S.cust.phone)}" inputmode="tel"></div>
-      <div class="fld" style="margin:0"><label>Email</label><input data-cust="email" value="${esc(S.cust.email)}" inputmode="email"></div>
-      <label class="check"><input type="checkbox" data-custacc ${S.cust.account?'checked':''}> Create an account to track my repair and message the garage</label>
+      <div class="fld"><label>Email</label><input data-cust="email" value="${esc(S.cust.email)}" inputmode="email"></div>
+      <div class="fld" style="margin:0"><label>Create a password</label><input type="password" value="demo-password" autocomplete="new-password"></div>
+      <p class="small muted" style="margin-top:8px">An account is needed to book. It holds your before and after photos, your messages with the garage and your 12-month guarantee.</p>
     </div>
     <p class="note"><span>&#128274;</span><span>Your phone number is never shared with the garage. All messages go through ${BRAND}.</span></p>
-    <div class="cta" style="margin:10px -16px 0"><button class="btn primary block" data-act="next">Continue to deposit</button></div>
+    <div class="cta" style="margin:10px -16px 0"><button class="btn primary block" data-act="next">Continue to card hold</button></div>
   </div>`;
 }
 
@@ -628,11 +663,12 @@ function vBook(){
 function vPay(){
   const q=quote(), g=garage(S.garageId), d=dayDate(S.date);
   return `<div class="screen">
-    <h2 style="font-size:20px">Pay your deposit</h2>
+    <h2 style="font-size:20px">Hold your deposit</h2>
     <div class="card" style="margin:12px 0">
       <div class="line"><span class="muted">Garage</span><b>${g.name}</b></div>
-      <div class="line"><span class="muted">When</span><b>${fmtDay(d)}, ${S.slot}</b></div>
-      <div class="line"><span class="muted">Total price</span><b>${money(q.total)}</b></div>
+      <div class="line"><span class="muted">Your times</span><b style="text-align:right">${S.picks.map(p=>fmtDay(dayDate(p.date))+', '+p.slot).join('<br>')}</b></div>
+      <div class="line"><span class="muted">${q.inspect?'Estimated price':'Fixed price'}</span><b>${money(q.total)}</b></div>
+      <div class="line"><span class="muted">Deposit held today</span><b>${money(q.deposit)}</b></div>
       <div class="line"><span class="muted">Balance at the garage</span><b>${money(q.balance)}</b></div>
     </div>
     <div class="secure">&#128274; Secure checkout. Card details are encrypted.</div>
@@ -641,13 +677,13 @@ function vPay(){
       <div class="row2"><div class="fld"><label>Expiry</label><input value="12 / 29"></div><div class="fld"><label>CVC</label><input value="123" maxlength="4"></div></div>
       <div class="fld" style="margin:0"><label>Name on card</label><input value="${esc(S.cust.name)}"></div>
     </div>
-    <p class="note"><span>&#9432;</span><span>Test card shown for the demo. Your deposit is refunded in full if the garage cannot do the job.</span></p>
-    <div class="cta" style="margin:10px -16px 0"><button class="btn primary block" data-act="pay" id="paybtn">Pay ${money(q.deposit)} deposit</button></div>
+    <p class="note"><span>&#9432;</span><span>Test card shown for the demo. Nothing is charged now. The deposit is taken only when the garage confirms a time. If it declines, we offer the next garage at the same price, or release the hold. Free cancellation up to 48 hours before.</span></p><p class="note"><span>&#9432;</span><span>The deposit is the ${BRAND} booking fee. Your 12-month guarantee covers jobs booked and paid through ${BRAND}.</span></p>
+    <div class="cta" style="margin:10px -16px 0"><button class="btn primary block" data-act="pay" id="paybtn">Hold ${money(q.deposit)} on my card</button></div>
   </div>`;
 }
 
 /* ----- Step 9: confirmation ----- */
-const TL = [['Booked','Deposit received'],['Garage confirmed','Garage reviews your photos'],['In repair','Work starts on the day'],['Ready for collection','We text you']];
+const TL = [['Request sent','Card held, not charged'],['Garage confirmed','Time fixed, deposit charged'],['In repair','Before photos taken at drop-off'],['Ready for collection','After photos sent, 12-month guarantee starts']];
 function timelineHtml(stage){
   return `<ul class="timeline">${TL.map((t,i)=>`<li class="${i<stage||stage>=4?'done':i===stage?'cur':''}"><span class="dot">${i<stage||stage>=4?'&#10003;':''}</span><div>${t[0]}<small>${t[1]}</small></div></li>`).join('')}</ul>`;
 }
@@ -655,18 +691,18 @@ function vConfirm(){
   const b=S.booking; if(!b) return '';
   const g=garage(b.garageId);
   return `<div class="screen">
-    <div style="text-align:center"><div class="okmark">&#10003;</div><h2 style="font-size:22px">You are booked in</h2><p class="muted" style="margin:4px 0 12px">Deposit of ${money(b.q.deposit)} paid</p>
+    <div style="text-align:center"><div class="okmark">&#10003;</div><h2 style="font-size:22px">${b.stage>=1?'You are booked in':'Request sent'}</h2><p class="muted" style="margin:4px 0 12px">${b.stage>=1?'Deposit of '+money(b.q.deposit)+' charged':money(b.q.deposit)+' held on your card, not charged yet'}</p>
     <div class="ref">${b.ref}</div><div class="small muted">Booking reference</div></div>
     <div class="card" style="margin-top:16px">
       <div class="line"><span class="muted">Vehicle</span><b>${BRAND_CAR.make} ${BRAND_CAR.model}</b></div>
       <div class="line"><span class="muted">Garage</span><b>${g.name}</b></div>
-      <div class="line"><span class="muted">Date and time</span><b>${fmtDay(dayDate(b.date))}, ${b.slot}</b></div>
+      <div class="line"><span class="muted">${b.stage>=1?'Date and time':'Your times'}</span><b style="text-align:right">${b.stage>=1?fmtDay(dayDate(b.date))+', '+b.slot:b.picks.map(p=>fmtDay(dayDate(p.date))+', '+p.slot).join('<br>')}</b></div>
       <div class="line"><span class="muted">Balance at garage</span><b>${money(b.q.balance)}</b></div>
     </div>
     <div class="sec-t">Repair scope</div>
     <div class="card">${b.panels.map(id=>`<div class="line"><span>${pname(id)}</span><b style="white-space:normal;text-align:right">${esc(damageTextOf(b,id))}</b></div>`).join('')}</div>
     <div class="sec-t">What happens next</div>
-    <div class="card"><ol class="steps-next"><li>The garage checks your photos and confirms your price.</li><li>You get a reminder text the day before.</li><li>Pay the balance of ${money(b.q.balance)} at the garage when you collect.</li></ol></div>
+    <div class="card"><ol class="steps-next"><li>The garage checks your photos and confirms one of your times within ${CONFIRM_HOURS} working hours. Only then is your deposit charged.</li><li>If it cannot take the job, we offer the next garage at the same price.</li><li>You get a reminder text 48 hours before (last chance to cancel free) and the day before.</li><li>Pay the balance of ${money(b.q.balance)} at the garage when you collect.</li></ol></div>
     <div class="sec-t">Repair status</div>
     <div class="card">${timelineHtml(b.stage)}</div>
     <div style="display:grid;gap:10px;margin:16px 0">
@@ -687,7 +723,7 @@ function vAccount(){
     <div class="card" style="display:flex;gap:12px;align-items:center;margin-bottom:8px"><div class="plate sm"><div class="gb">UK</div><div class="t">${esc(S.plate.toUpperCase())}</div></div><div><b>${BRAND_CAR.make} ${BRAND_CAR.model}</b><div class="small muted">${BRAND_CAR.year} &middot; ${BRAND_CAR.colour}</div></div></div>
     <div class="card" style="display:flex;gap:12px;align-items:center"><div class="plate sm"><div class="gb">UK</div><div class="t">LK16 VXA</div></div><div><b>Vauxhall Corsa</b><div class="small muted">2016 &middot; Silver</div></div></div>
     <div class="sec-t">My jobs</div>
-    ${b?`<div class="card" style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;align-items:center"><b>${b.ref}</b><span class="tag ${b.status==='declined'?'red':'orange'}">${b.status==='declined'?'Needs new garage':TL[Math.min(b.stage,3)][0]}</span></div><div class="small muted" style="margin:4px 0 8px">${BRAND_CAR.make} ${BRAND_CAR.model} &middot; ${b.panels.length} panel${b.panels.length===1?'':'s'} &middot; ${fmtDay(dayDate(b.date))}</div><button class="btn ghost sm" data-act="tab" data-t="book" data-conf="1">View status</button></div>`:''}
+    ${b?`<div class="card" style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;align-items:center"><b>${b.ref}</b><span class="tag ${b.status==='declined'?'red':'orange'}">${b.status==='declined'?'Needs new garage':TL[Math.min(b.stage,3)][0]}</span></div>${b.status==='declined'&&b.offer?`<div class="note" style="margin:8px 0"><span>&#8635;</span><span>${garage(b.garageId).name} cannot take this job. <b>${garage(b.offer).name}</b> (${garage(b.offer).dist} miles, &#9733; ${garage(b.offer).rating}) can do it at the same price. Your card hold stays in place.</span></div><button class="btn primary sm" data-act="acceptnext" style="margin-bottom:8px">Send my request to ${garage(b.offer).name}</button> `:''}<div class="small muted" style="margin:4px 0 8px">${BRAND_CAR.make} ${BRAND_CAR.model} &middot; ${b.panels.length} panel${b.panels.length===1?'':'s'} &middot; ${fmtDay(dayDate(b.date))}</div><button class="btn ghost sm" data-act="tab" data-t="book" data-conf="1">View status</button></div>`:''}
     <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>Rear bumper scuff</b><span class="tag green">Completed</span></div><div class="small muted" style="margin:4px 0 8px">Vauxhall Corsa &middot; 12 Sep &middot; ${money(150)}</div><button class="btn ghost sm" data-act="invoice">View invoice</button></div>
     <div class="sec-t">Messages</div>
     <div class="card">
@@ -695,6 +731,7 @@ function vAccount(){
       <div class="thread" id="thread">${msgs.length?msgs.map(m=>`<div class="msg ${m.f}">${esc(m.t)}<small>${m.w}</small></div>`).join(''):'<p class="muted small">No messages yet.</p>'}</div>
       <div class="sendrow"><input id="msg-in" placeholder="Write a message" aria-label="Message"><button class="btn primary sm" data-act="send">Send</button></div>
       <p class="note"><span>&#128274;</span><span>Messages go through ${BRAND}. Phone numbers are never shown.</span></p>
+      <p class="note"><span>&#128172;</span><span>Need help? ${BRAND} support on WhatsApp or chat, any day. We reply within one working day.</span></p>
     </div>
   </div>`;
 }
@@ -702,7 +739,7 @@ function showInvoice(){
   modal(`<div style="display:flex;justify-content:space-between;align-items:center"><h3>Invoice INV-2031</h3><button class="btn ghost sm" data-close>Close</button></div>
   <p class="small muted" style="margin:4px 0 12px">${BRAND} &middot; 12 Sep &middot; Paid</p>
   <div class="line"><span>Rear bumper scuff repair, light</span><b>${money(150)}</b></div><div class="line"><span>VAT included</span><b>${money(25)}</b></div>
-  <div class="line"><span>Deposit paid online</span><b>-${money(15)}</b></div><div class="line"><span>Balance paid at garage</span><b>${money(135)}</b></div>
+  <div class="line"><span>Deposit paid online</span><b>-${money(60)}</b></div><div class="line"><span>Balance paid at garage</span><b>${money(90)}</b></div>
   <div class="total" style="margin-top:14px"><div class="r"><span>Total paid</span><b style="font-size:22px">${money(150)}</b></div></div>`);
 }
 
@@ -710,9 +747,13 @@ function showInvoice(){
 function go(step){ S.step=step; renderCustomer(); }
 function nextStep(){
   const st=S.step;
-  if(st===4){ for(const id of S.panels){ if(!S.damage[id].types.length){ toast('Choose at least one damage type for '+pname(id)); return; } } }
+  if(st===4){ for(const id of S.panels){ if(!S.damage[id].types.length){ toast('Choose at least one damage type for '+pname(id)); return; } }
+    if(!S.photos.length){ toast('Add at least one photo of the damage'); return; }
+    if(!S.paintPhoto){ toast('Add a photo of the paint code sticker'); return; }
+    if(!S.ackColour||!S.ackPhotos){ toast('Please tick both boxes to continue'); return; } }
   if(st===7){
-    if(!S.slot){ toast('Pick a time slot first'); return; }
+    if(S.picks.length<2){ toast('Choose at least 2 times'); return; }
+    S.date=S.picks[0].date; S.slot=S.picks[0].slot;
     const c=S.cust; if(!c.name.trim()||!c.phone.trim()||!/.+@.+\..+/.test(c.email)){ toast('Please complete your details'); return; }
   }
   if(st===3 && !S.panels.length) return;
@@ -721,13 +762,13 @@ function nextStep(){
 }
 function doPay(){
   if(S.paying) return; S.paying=true;
-  const btn=$('#paybtn'); btn.disabled=true; btn.innerHTML='<span class="spinner" style="width:18px;height:18px;border-width:3px"></span> Processing';
+  const btn=$('#paybtn'); btn.disabled=true; btn.innerHTML='<span class="spinner" style="width:18px;height:18px;border-width:3px"></span> Placing hold';
   setTimeout(()=>{
     S.paying=false;
     const q=quote();
-    S.booking={ref:'BW-'+(48000+Math.floor(Math.random()*900)+17), garageId:S.garageId, date:S.date, slot:S.slot, panels:[...S.panels], damage:JSON.parse(JSON.stringify(S.damage)),
+    S.booking={ref:'BW-'+(48000+Math.floor(Math.random()*900)+17), garageId:S.garageId, date:S.date, slot:S.slot, picks:S.picks.map(p=>({...p})), panels:[...S.panels], damage:JSON.parse(JSON.stringify(S.damage)),
       photos:[...S.photos], q, stage:0, status:'new', photosRequested:false, created:new Date()};
-    S.threads.live=[{f:'g',t:`Hi ${S.cust.name.split(' ')[0]}, thanks for booking. We are checking your photos now and will confirm shortly.`,w:'Just now'}];
+    S.threads.live=[{f:'g',t:`Hi ${S.cust.name.split(' ')[0]}, thanks for your request. We are checking your photos and will confirm one of your times within ${CONFIRM_HOURS} working hours.`,w:'Just now'}];
     S.thread='live';
     go(9);
   },1400);
@@ -920,14 +961,16 @@ function gRequests(){
     const st=b.status;
     h+=`<div class="card req"><div class="req-h"><div><b style="font-size:17px">${BRAND_CAR.make} ${BRAND_CAR.model}, ${BRAND_CAR.year}</b><div class="small muted">${b.ref} &middot; received just now</div></div>${st==='new'?'<span class="tag orange">New request</span>':st==='accepted'?'<span class="tag green">Accepted</span>':'<span class="tag red">Declined</span>'}${b.photosRequested&&st==='new'?'<span class="tag amber">More photos requested</span>':''}</div>
       <div class="req-b"><div>
-        <dl class="kv"><dt>Customer</dt><dd>${esc(first)} (via platform)</dd><dt>Area</dt><dd>W5 Ealing</dd><dt>Requested slot</dt><dd>${fmtLong(dayDate(b.date))}, ${b.slot}</dd><dt>Colour</dt><dd>${BRAND_CAR.colour}</dd><dt>Type</dt><dd>${BRAND_CAR.body}</dd></dl>
+        <dl class="kv"><dt>Customer</dt><dd>${esc(first)} (via platform)</dd><dt>Area</dt><dd>W5 Ealing</dd><dt>${st==='accepted'?'Confirmed time':'Preferred times'}</dt><dd>${st==='accepted'?fmtLong(dayDate(b.date))+', '+b.slot:b.picks.map((p,i)=>(i+1)+'. '+fmtDay(dayDate(p.date))+', '+p.slot).join('<br>')}</dd><dt>Colour</dt><dd>${BRAND_CAR.colour} (paint code photo attached)</dd><dt>Type</dt><dd>${BRAND_CAR.body} &middot; ${groupText(BRAND_CAR.group)}</dd></dl>
         <div class="tbl"><table><thead><tr><th>Panel</th><th>Damage</th></tr></thead><tbody>${b.panels.map(id=>`<tr><td><b>${pname(id)}</b></td><td>${esc(damageTextOf(b,id))}</td></tr>`).join('')}</tbody></table></div>
         <div class="sec-t">Customer photos</div>${photosHtml(b.photos)}
       </div><div>
-        <div class="payout"><span class="small" style="font-weight:700">Agreed price paid to you</span><b>${money(b.q.garage)}</b><span class="small">Paid on completion, every Friday</span></div>
-        <p class="small muted" style="margin-top:12px">The price is agreed before you accept. If the photos show more damage, ask for a revised quote through the platform.</p>
+        <div class="payout"><span class="small" style="font-weight:700">Fixed payout to you</span><b>${money(b.q.garage)}</b><span class="small">Customer price ${money(b.q.total)}, the same at every garage. Paid after the job is marked done.</span></div>
+        ${st==='new'?`<p class="small" style="margin-top:12px;font-weight:700;color:var(--orange)">&#9201; Confirm within ${CONFIRM_HOURS} working hours or the request goes to the next garage.</p>`:''}
+        <p class="small muted" style="margin-top:8px">Price fixed for the damage in the photos. If you find more, send a new price with photos through the platform. Up to 10% is accepted automatically; above that the customer decides.</p>
+        ${b.q.inspect?'<p class="small" style="margin-top:8px"><span class="tag amber">Inspection item: confirm the final price when you see the car</span></p>':''}
       </div></div>
-      ${st==='new'?`<div class="req-f"><button class="btn green" data-act="gaccept">Accept job</button><button class="btn ghost" data-act="gphotos">Request more photos</button><button class="btn danger" data-act="gdecline">Decline</button></div>`:st==='accepted'?`<div class="req-f"><span class="small" style="font-weight:700">Job added to your board.</span><button class="btn ghost sm" data-act="gsec" data-s="jobs">Open jobs board</button></div>`:''}
+      ${st==='new'?`<div class="req-f">${b.picks.map((p,i)=>`<button class="btn green" data-act="gaccept" data-i="${i}">Confirm ${fmtDay(dayDate(p.date))}, ${p.slot}</button>`).join('')}<button class="btn ghost" data-act="gphotos">Request more photos</button><button class="btn danger" data-act="gdecline">Decline</button></div>`:st==='accepted'?`<div class="req-f"><span class="small" style="font-weight:700">Job added to your board.</span><button class="btn ghost sm" data-act="gsec" data-s="jobs">Open jobs board</button></div>`:''}
     </div>`;
   } else {
     h+=`<div class="card" style="margin-bottom:16px;border:2px dashed #c3ccd9;box-shadow:none"><b>Waiting for the customer demo</b><p class="muted small" style="margin-top:4px">Complete a booking in the Customer app and it appears here with the same vehicle, panels, damage and photos.</p><button class="btn navy sm" style="margin-top:10px" data-act="gotocust">Go to Customer app</button></div>`;
@@ -959,15 +1002,15 @@ function gJobs(){
   const b=S.booking, cols=['Booked','In repair','Ready','Completed'];
   const jobs=S.seedJobs.map(j=>({...j}));
   if(b&&b.status==='accepted') jobs.unshift({id:'live',veh:`${BRAND_CAR.make} ${BRAND_CAR.model}`,desc:b.panels.map(pname).slice(0,2).join(', ')+(b.panels.length>2?` +${b.panels.length-2}`:''),price:b.q.garage,col:Math.min(Math.max(b.stage-1,0),3),live:true,ref:b.ref});
-  return `<h1>Jobs</h1><p class="sub">Move each job along as the work progresses. The customer sees the status update.</p><div class="board">${cols.map((c,ci)=>{
+  return `<h1>Jobs</h1><p class="sub">Move each job along as the work progresses. The customer sees each update.</p><div class="banner">&#128247; Take before photos when the car arrives and after photos when it is ready. The customer sees both, and the 12-month guarantee starts from the after photos.</div><div class="board">${cols.map((c,ci)=>{
     const list=jobs.filter(j=>j.col===ci);
-    return `<div class="col"><h3><span>${c}</span><span>${list.length}</span></h3>${list.map(j=>`<div class="job ${j.live?'live':''}"><b>${j.veh}</b><span class="muted">${j.desc}</span><div style="display:flex;justify-content:space-between;margin-top:6px"><b style="display:inline">${money(j.price)}</b>${j.live?`<span class="tag orange">${j.ref}</span>`:''}</div>${ci<3?`<button class="btn ghost sm" data-act="gmove" data-id="${j.id}">Move to ${cols[ci+1]}</button>`:''}</div>`).join('')||'<p class="small muted">Nothing here</p>'}</div>`;}).join('')}</div>`;
+    return `<div class="col"><h3><span>${c}</span><span>${list.length}</span></h3>${list.map(j=>`<div class="job ${j.live?'live':''}"><b>${j.veh}</b><span class="muted">${j.desc}</span><div style="display:flex;justify-content:space-between;margin-top:6px"><b style="display:inline">${money(j.price)}</b>${j.live?`<span class="tag orange">${j.ref}</span>`:''}</div>${ci<3?`<button class="btn ghost sm" data-act="gmove" data-id="${j.id}">${ci===0?'Add before photos, start repair':ci===1?'Add after photos, mark ready':'Mark collected'}</button>`:''}</div>`).join('')||'<p class="small muted">Nothing here</p>'}</div>`;}).join('')}</div>`;
 }
 function gEarnings(){
   const b=S.booking, live=b&&b.status==='accepted'?b.q.garage:0, done=b&&b.stage>=4?b.q.garage:0;
   const bars=[420,610,540,820,690,910,760].map((v,i)=>`<g><rect x="${20+i*52}" y="${130-v/8}" width="32" height="${v/8}" rx="6" fill="${i===6?'#FF6A1A':'#0F1B2D'}"/><text x="${36+i*52}" y="148" font-size="10" text-anchor="middle" fill="#5d6b80" font-family="Manrope">W${i+1}</text></g>`).join('');
   const nextFri=dayDate(((5-new Date().getDay()+7)%7)||7);
-  return `<h1>Earnings</h1><p class="sub">Paid weekly by bank transfer every Friday.</p>
+  return `<h1>Earnings</h1><p class="sub">Fixed payout per job. Paid weekly by bank transfer every Friday.</p>
   <div class="kpis"><div class="kpi"><small>Jobs this month</small><b>${14+(b&&b.status==='accepted'?1:0)}</b></div><div class="kpi"><small>Earned this month</small><b>${money(3284+done)}</b></div><div class="kpi"><small>Awaiting completion</small><b>${money(live-done+640)}</b></div><div class="kpi"><small>Next payout</small><b style="font-size:20px">${fmtDay(nextFri)}</b></div></div>
   <div class="two"><div class="card"><h3 style="margin-bottom:10px">Weekly earnings</h3><svg viewBox="0 0 390 156" width="100%">${bars}</svg></div>
   <div class="card"><h3 style="margin-bottom:6px">Payout schedule</h3><div class="tbl"><table><thead><tr><th>Date</th><th>Jobs</th><th>Amount</th><th>Status</th></tr></thead><tbody>
@@ -979,8 +1022,8 @@ function gEarnings(){
 function gProfile(){
   const g=garage((S.booking&&S.booking.garageId)||'g1');
   return `<h1>Profile</h1><p class="sub">What customers see when they choose you.</p>
-  <div class="two"><div class="card"><dl class="kv"><dt>Garage</dt><dd>${g.name}</dd><dt>Area</dt><dd>${g.area}</dd><dt>Rating</dt><dd>&#9733; ${g.rating} (${g.reviews})</dd><dt>Mobile repair</dt><dd>${g.mobile?'Yes':'No'}</dd><dt>Capacity</dt><dd>6 jobs per week</dd><dt>Status</dt><dd><span class="tag green">Vetted partner</span></dd></dl></div>
-  <div class="card"><h3 style="margin-bottom:8px">Services</h3><div class="chipset"><span class="tag">Dents and scratches</span><span class="tag">Bumper repair</span><span class="tag">Respray</span><span class="tag">Alloy refurb</span><span class="tag">Mirror and trim</span></div><p class="small muted" style="margin-top:12px">Insurance and trade checks verified. Next review in 11 months.</p></div></div>`;
+  <div class="two"><div class="card"><dl class="kv"><dt>Garage</dt><dd>${g.name}</dd><dt>Area</dt><dd>${g.area}</dd><dt>Rating</dt><dd>&#9733; ${g.rating} (${g.reviews})</dd><dt>Days in shop</dt><dd>${g.days}</dd><dt>Capacity</dt><dd>6 jobs per week</dd><dt>Status</dt><dd><span class="tag green">Vetted partner</span></dd><dt>Strikes</dt><dd>0 of 3 <span class="small muted">(late cancellations, missed 2-hour replies, upheld complaints)</span></dd><dt>Confirm rate</dt><dd>96% within ${CONFIRM_HOURS} working hours</dd></dl></div>
+  <div class="card"><h3 style="margin-bottom:8px">Services</h3><div class="chipset"><span class="tag">Dents and scratches</span><span class="tag">Bumper repair</span><span class="tag">Respray</span><span class="tag">Alloy refurb</span><span class="tag">Mirror and trim</span></div><h3 style="margin:14px 0 8px">Your commitments</h3><p class="small">12-month guarantee on every platform job, with one free rework. You are responsible for the car while it is on your site.</p><p class="small muted" style="margin-top:8px">Motor trade insurance checked, renews in 11 months. Vetted in person by ${BRAND}.</p></div></div>`;
 }
 
 /* =====================================================================
@@ -1012,8 +1055,8 @@ function renderOwner(){
   <h2>Recent bookings</h2><div class="card"><div class="tbl"><table><thead><tr><th>Ref</th><th>Customer</th><th>Garage</th><th>Scope</th><th>Value</th><th>Status</th><th>When</th></tr></thead><tbody>${rows.map(x=>`<tr><td><b>${x[0]}</b></td><td>${x[1]}</td><td>${x[2]}</td><td>${x[3]}</td><td>${x[4]}</td><td><span class="tag ${stCls(x[5])}">${x[5]}</span></td><td class="muted">${x[6]}</td></tr>`).join('')}</tbody></table></div></div>
   <h2>Garages</h2><div class="card"><div class="tbl"><table><thead><tr><th>Garage</th><th>Area</th><th>Jobs (30d)</th><th>Rating</th><th>Complaints</th><th>Flag</th></tr></thead><tbody>${garages.map(g=>`<tr><td><b>${g[0]}</b></td><td>${g[1]}</td><td>${g[2]}</td><td>&#9733; ${g[3]}</td><td>${g[4]}</td><td>${g[4]>=3?'<span class="tag red">3 strikes, review</span>':g[4]===2?'<span class="tag amber">Warning</span>':'<span class="tag green">Good standing</span>'}</td></tr>`).join('')}</tbody></table></div></div>
   <h2>Complaints and tickets</h2><div class="card"><div class="tbl"><table><thead><tr><th>Ticket</th><th>Issue</th><th>Garage</th><th>Priority</th><th>SLA (24h)</th></tr></thead><tbody>${tickets.map(t=>{const dl=now+(24-t[3])*3600e3;return `<tr><td><b>${t[0]}</b></td><td>${t[1]}</td><td>${t[2]}</td><td><span class="tag ${t[4]==='High'?'red':t[4]==='Medium'?'amber':''}">${t[4]}</span></td><td><span class="sla" data-dl="${dl}"></span></td></tr>`}).join('')}</tbody></table></div></div>
-  <h2>Price table editor</h2><p class="muted small" style="margin:-6px 0 12px">Edit a customer price and the customer app updates. Garage price follows the garage share.</p>
-  <div class="card"><div style="display:flex;gap:12px;align-items:center;margin-bottom:12px;flex-wrap:wrap" class="pgrid"><b>Garage share of customer price</b><input id="gshare" type="number" min="50" max="95" value="${Math.round(GARAGE_SHARE*100)}" style="width:76px"> <span class="muted small">% (platform margin is the rest)</span></div>
+  <h2>Price table editor</h2><p class="muted small" style="margin:-6px 0 12px">Group A customer prices, the same at every garage. Edit a price and the customer app updates. Other groups: ${Object.keys(CAR_GROUPS).map(k=>k+' '+(CAR_GROUPS[k].m===1?'base':'+'+Math.round((CAR_GROUPS[k].m-1)*100)+'%')).join(', ')} (placeholders until the client's price grid). Doors, other replacements and heavy damage show as "price confirmed after inspection".</p>
+  <div class="card"><div style="display:flex;gap:12px;align-items:center;margin-bottom:12px;flex-wrap:wrap" class="pgrid"><b>Garage payout share</b><input id="gshare" type="number" min="50" max="95" value="${Math.round(GARAGE_SHARE*100)}" style="width:76px"> <span class="muted small">% (the rest is the platform fee, taken as the deposit)</span></div>
   <div class="tbl pgrid"><table><thead><tr><th>Panel group</th><th>Light</th><th>Medium</th><th>Heavy</th><th>Replace from</th></tr></thead><tbody>${Object.keys(CATS).map(c=>`<tr><td><b>${CATS[c]}</b></td>${['light','medium','heavy','replace'].map(k=>`<td><input type="number" min="0" data-pc="${c}" data-pk="${k}" value="${PRICE[c][k]}"><small data-pg="${c}-${k}">${priceSub(PRICE[c][k])}</small></td>`).join('')}</tr>`).join('')}</tbody></table></div></div></div>`;
   slaTick();
 }
@@ -1044,9 +1087,19 @@ document.addEventListener('click',e=>{
     case 'dtype':{ const d=S.damage[el.dataset.p], t=el.dataset.t, i=d.types.indexOf(t); i>=0?d.types.splice(i,1):d.types.push(t); el.classList.toggle('on'); break; }
     case 'samplephoto': S.photos.push(SAMPLE_SVG(S.photos.length+1)); $('#thumbs').innerHTML=thumbsHtml(); break;
     case 'pcsearch': toast('Showing garages near '+($('#pcode').value||'W5').toUpperCase()); break;
-    case 'gpick': S.garageId=el.dataset.id; S.date=null; S.slot=garage(S.garageId).time; $$('.gcard').forEach(c=>c.classList.toggle('on',c.dataset.id===S.garageId)); $('#map').innerHTML=mapSvg(); {const n=$('#gnext'); n.disabled=false; n.textContent='Book with '+garage(S.garageId).name;} break;
+    case 'gpick': S.garageId=el.dataset.id; S.date=null; S.slot=null; S.picks=[{date:garage(S.garageId).day,slot:garage(S.garageId).time}]; $$('.gcard').forEach(c=>c.classList.toggle('on',c.dataset.id===S.garageId)); $('#map').innerHTML=mapSvg(); {const n=$('#gnext'); n.disabled=false; n.textContent='Book with '+garage(S.garageId).name;} break;
     case 'dday': S.date=+el.dataset.o; S.slot=null; renderCustomer(true); break;
-    case 'dslot': S.slot=el.dataset.t; $$('.slot').forEach(s=>s.classList.toggle('on',s.dataset.t===S.slot)); break;
+    case 'dslot': {
+      const k=S.picks.findIndex(p=>p.date===S.date&&p.slot===el.dataset.t);
+      if(k>=0) S.picks.splice(k,1);
+      else if(S.picks.length>=3){ toast('You can choose up to 3 times'); break; }
+      else { S.picks.push({date:S.date,slot:el.dataset.t}); S.picks.sort((x,y)=>x.date-y.date||x.slot.localeCompare(y.slot)); }
+      renderCustomer(true); break; }
+    case 'unpick': S.picks.splice(+el.dataset.i,1); renderCustomer(true); break;
+    case 'samplepaint': S.paintPhoto=SAMPLE_SVG(9); $('#paint-l').innerHTML='&#10003; Paint code photo added'; break;
+    case 'acceptnext': { const b=S.booking; b.garageId=b.offer; b.offer=null; b.status='new'; b.stage=0; b.created=new Date();
+      S.threads.live.push({f:'g',t:`Hi ${S.cust.name.split(' ')[0]}, we have your request from ${garage(b.garageId).name}. Same price. We will confirm one of your times shortly.`,w:'Just now'});
+      toast('Request moved to '+garage(b.garageId).name+'. Card hold kept.'); renderCustomer(true); break; }
     case 'pay': doPay(); break;
     case 'newquote': { const keep=S.booking, th=S.threads, cust=S.cust, sd=S.seedJobs; S=freshState(); S.cust=cust; S.booking=keep; S.threads=th; S.thread='live'; S.seedJobs=sd; renderCustomer(); break; }
     case 'invoice': showInvoice(); break;
@@ -1054,8 +1107,11 @@ document.addEventListener('click',e=>{
     case 'send': sendMsg(); break;
     case 'gsec': S.gSection=el.dataset.s; renderGarage(); break;
     case 'gotocust': setView('customer'); break;
-    case 'gaccept': S.booking.status='accepted'; S.booking.stage=1; S.threads.live.push({f:'g',t:'Photos checked. Your price is confirmed and we have you booked in. See you then.',w:'Just now'}); toast('Job accepted. Customer notified.'); renderGarage(); break;
-    case 'gdecline': S.booking.status='declined'; S.threads.live.push({f:'g',t:'Sorry, we cannot take this booking. Your deposit will be refunded and you can pick another garage.',w:'Just now'}); toast('Declined. Customer notified.'); renderGarage(); break;
+    case 'gaccept': { const b=S.booking, p=b.picks[+el.dataset.i||0]; b.date=p.date; b.slot=p.slot; b.status='accepted'; b.stage=1;
+      S.threads.live.push({f:'g',t:`Photos checked. You are booked in for ${fmtDay(dayDate(p.date))} at ${p.slot}. Your deposit has now been charged.`,w:'Just now'}); toast('Time confirmed. Deposit charged, customer notified.'); renderGarage(); break; }
+    case 'gdecline': { const b=S.booking; b.status='declined';
+      b.offer=GARAGES.filter(g=>g.id!==b.garageId).sort((x,y)=>x.dist-y.dist)[0].id;
+      S.threads.live.push({f:'g',t:`Sorry, we cannot take this job. ${garage(b.offer).name} can do it at the same price. Tap to send your request there. Nothing has been charged.`,w:'Just now'}); toast('Declined. Next garage offered to the customer.'); renderGarage(); break; }
     case 'gphotos': S.booking.photosRequested=true; S.threads.live.push({f:'g',t:`Could you add a closer photo of the ${pname(S.booking.panels[0]).toLowerCase()}? It helps us confirm the price.`,w:'Just now'}); toast('Request sent through the platform'); renderGarage(); break;
     case 'gmove': {
       if(el.dataset.id==='live'){ S.booking.stage=Math.min(4,S.booking.stage+1); }
@@ -1072,13 +1128,14 @@ document.addEventListener('input',e=>{
   if(t.dataset.cust){ S.cust[t.dataset.cust]=t.value; }
   if(t.id==='plate'){ const p=t.selectionStart; t.value=t.value.toUpperCase(); S.plate=t.value; }
   if(t.id==='cc'){ t.value=t.value.replace(/\D/g,'').slice(0,16).replace(/(.{4})/g,'$1 ').trim(); }
-  if(t.id==='gshare'){ const v=Math.min(95,Math.max(50,+t.value||78)); GARAGE_SHARE=v/100; $$('[data-pc]').forEach(i=>{ const s=$(`[data-pg="${i.dataset.pc}-${i.dataset.pk}"]`); if(s) s.innerHTML=priceSub(+i.value); }); }
+  if(t.id==='gshare'){ const v=Math.min(95,Math.max(50,+t.value||60)); GARAGE_SHARE=v/100; $$('[data-pc]').forEach(i=>{ const s=$(`[data-pg="${i.dataset.pc}-${i.dataset.pk}"]`); if(s) s.innerHTML=priceSub(+i.value); }); }
   if(t.dataset.pc){ const v=Math.max(0,+t.value||0); PRICE[t.dataset.pc][t.dataset.pk]=v; $(`[data-pg="${t.dataset.pc}-${t.dataset.pk}"]`).innerHTML=priceSub(v); }
 });
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.dataset.moulding){ S.damage[t.dataset.moulding].moulding=t.checked; }
-  if(t.hasAttribute&&t.hasAttribute('data-custacc')) S.cust.account=t.checked;
+  if(t.dataset.ack){ S[t.dataset.ack]=t.checked; }
+  if(t.id==='paint-in' && t.files[0]){ S.paintPhoto=URL.createObjectURL(t.files[0]); $('#paint-l').innerHTML='&#10003; Paint code photo added'; }
   if(t.id==='photo-in'){ [...t.files].forEach(f=>S.photos.push(URL.createObjectURL(f))); $('#thumbs').innerHTML=thumbsHtml(); }
   if(t.id==='video-in' && t.files[0]){ S.video=t.files[0].name; $('#vid-l').textContent='Video added: '+S.video; }
 });
